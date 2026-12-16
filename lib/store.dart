@@ -1,0 +1,463 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'models.dart';
+import 'notifications.dart';
+import 'tus_data.dart';
+
+/// Uygulamanın tüm verisi. Telefonda tek bir JSON dosyasında,
+/// fotoğraflar ise uygulama klasöründe saklanır (internet gerekmez).
+class AppStore extends ChangeNotifier {
+  late Directory imagesDir;
+  late File _file;
+
+  List<Subject> subjects = [];
+  List<PlanItem> plans = [];
+  List<Session> sessions = [];
+  Settings settings = Settings();
+  TimerData timer = TimerData();
+
+  /// Kronometre ekranı her saniye bunu dinler (tüm uygulamayı yeniden çizmemek için).
+  final ValueNotifier<int> tick = ValueNotifier(0);
+  Timer? _ticker;
+  Future<void> _saving = Future.value();
+
+  // ---------------------------------------------------------------- yükleme
+  Future<void> load() async {
+    final docs = await getApplicationDocumentsDirectory();
+    imagesDir = Directory('${docs.path}/tus_images');
+    await imagesDir.create(recursive: true);
+    _file = File('${docs.path}/tus_data.json');
+
+    var ok = false;
+    if (await _file.exists()) {
+      try {
+        _fromJson(jsonDecode(await _file.readAsString()) as Map<String, dynamic>);
+        ok = subjects.isNotEmpty;
+      } catch (e) {
+        debugPrint('Veri okunamadı: $e');
+        // Bozuk dosyayı silmeden yedekle
+        await _file.copy('${_file.path}.bozuk_${DateTime.now().millisecondsSinceEpoch}');
+      }
+    }
+    if (!ok) {
+      _seed();
+      await _save();
+    }
+    _ticker = Timer.periodic(const Duration(seconds: 1), _onTick);
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    tick.dispose();
+    super.dispose();
+  }
+
+  void _seed() {
+    subjects = [
+      for (final s in tusSeed)
+        Subject(id: s.id, name: s.name, group: s.group, color: s.color, topics: [
+          for (var i = 0; i < s.topics.length; i++) Topic(id: '${s.id}_$i', subjectId: s.id, title: s.topics[i]),
+        ]),
+    ];
+    plans = [];
+    sessions = [];
+  }
+
+  Map<String, dynamic> _toJson() => {
+        'version': 1,
+        'subjects': subjects.map((e) => e.toJson()).toList(),
+        'plans': plans.map((e) => e.toJson()).toList(),
+        'sessions': sessions.map((e) => e.toJson()).toList(),
+        'settings': settings.toJson(),
+        'timer': timer.toJson(),
+      };
+
+  void _fromJson(Map<String, dynamic> j) {
+    List<Map<String, dynamic>> list(String k) =>
+        ((j[k] as List?) ?? []).map((e) => e as Map<String, dynamic>).toList();
+    subjects = list('subjects').map(Subject.fromJson).toList();
+    plans = list('plans').map(PlanItem.fromJson).toList();
+    sessions = list('sessions').map(Session.fromJson).toList();
+    settings = j['settings'] == null ? Settings() : Settings.fromJson(j['settings'] as Map<String, dynamic>);
+    timer = j['timer'] == null ? TimerData() : TimerData.fromJson(j['timer'] as Map<String, dynamic>);
+  }
+
+  /// Kayıtlar sıraya girer; yarım yazılmış dosya oluşmasın diye önce geçici dosyaya yazılır.
+  Future<void> _save() {
+    final data = jsonEncode(_toJson());
+    _saving = _saving.then((_) async {
+      try {
+        final tmp = File('${_file.path}.tmp');
+        await tmp.writeAsString(data, flush: true);
+        await tmp.rename(_file.path);
+      } catch (e) {
+        debugPrint('Kaydedilemedi: $e');
+      }
+    });
+    return _saving;
+  }
+
+  void _commit({bool reschedule = false}) {
+    notifyListeners();
+    _save();
+    if (reschedule) Notif.scheduleReviews(this);
+  }
+
+  void refresh() => notifyListeners();
+
+  // ---------------------------------------------------------------- sorgular
+  Iterable<Topic> get allTopics => subjects.expand((s) => s.topics);
+
+  Subject? subject(String? id) {
+    for (final s in subjects) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  Topic? topic(String? id) {
+    if (id == null) return null;
+    for (final t in allTopics) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  File imageFile(Entry e) => File('${imagesDir.path}/${e.image}');
+
+  /// Aralıklı tekrar takvimine göre bugün (veya daha önce) tekrar zamanı gelenler.
+  List<Topic> dueTopics() {
+    final list = allTopics.where((t) => t.isDue).toList();
+    list.sort((a, b) => a.nextDue!.compareTo(b.nextDue!));
+    return list;
+  }
+
+  /// Ayarlardaki gün sayısından uzun süredir tekrar edilmeyen (içeriği olan) konular.
+  List<Topic> staleTopics() {
+    final list = allTopics.where((t) => (t.daysSince ?? -1) >= settings.staleDays).toList();
+    list.sort((a, b) => b.daysSince!.compareTo(a.daysSince!));
+    return list;
+  }
+
+  int? get daysToExam {
+    final e = settings.examDate;
+    if (e == null) return null;
+    final d = daysBetween(DateTime.now(), DateTime.parse(e));
+    return d < 0 ? null : d;
+  }
+
+  // ---------------------------------------------------------------- konular
+  void addTopic(Subject s, String title) {
+    s.topics.add(Topic(id: newId(), subjectId: s.id, title: title));
+    _commit();
+  }
+
+  void renameTopic(Topic t, String title) {
+    t.title = title;
+    for (final p in plans) {
+      if (p.topicId == t.id && p.title.isEmpty) p.title = title;
+    }
+    _commit();
+  }
+
+  void deleteTopic(Topic t) {
+    for (final e in t.entries) {
+      _deleteImage(e);
+    }
+    for (final p in plans) {
+      if (p.topicId == t.id) p.topicId = null;
+    }
+    subject(t.subjectId)?.topics.remove(t);
+    _commit(reschedule: true);
+  }
+
+  void toggleStar(Topic t) {
+    t.starred = !t.starred;
+    _commit();
+  }
+
+  void setLevel(Topic t, int level) {
+    t.level = level;
+    _commit();
+  }
+
+  /// Bugün zaten tekrar edildiyse tekrar saymaz. Geri alma için true döner.
+  bool markReviewed(Topic t) {
+    if (t.reviewedToday) return false;
+    final now = DateTime.now();
+    t.reviews.add(now);
+    // Bugünün planındaki bu konuya bağlı görevi otomatik tamamla
+    for (final p in plans) {
+      if (p.topicId == t.id && p.date == dayKey(now)) p.done = true;
+    }
+    _commit(reschedule: true);
+    return true;
+  }
+
+  void undoReview(Topic t) {
+    if (t.reviews.isNotEmpty) t.reviews.removeLast();
+    _commit(reschedule: true);
+  }
+
+  // ---------------------------------------------------------------- notlar ve fotoğraflar
+  void addText(Topic t, String text) {
+    t.entries.add(Entry(id: newId(), type: 'text', text: text));
+    _commit(reschedule: true);
+  }
+
+  void updateEntryText(Entry e, String text) {
+    e.text = text;
+    _commit();
+  }
+
+  Future<void> addPhotos(Topic t, List<XFile> files) async {
+    for (final f in files) {
+      final name = '${newId()}${_ext(f.path)}';
+      await File(f.path).copy('${imagesDir.path}/$name');
+      t.entries.add(Entry(id: newId(), type: 'photo', image: name));
+    }
+    _commit(reschedule: true);
+  }
+
+  void deleteEntry(Topic t, Entry e) {
+    _deleteImage(e);
+    t.entries.remove(e);
+    _commit();
+  }
+
+  void moveEntry(Topic t, Entry e, int delta) {
+    final i = t.entries.indexOf(e);
+    final j = i + delta;
+    if (i < 0 || j < 0 || j >= t.entries.length) return;
+    t.entries
+      ..removeAt(i)
+      ..insert(j, e);
+    _commit();
+  }
+
+  String _ext(String p) {
+    final i = p.lastIndexOf('.');
+    if (i < 0 || p.length - i > 6) return '.jpg';
+    return p.substring(i).toLowerCase();
+  }
+
+  void _deleteImage(Entry e) {
+    if (!e.isPhoto || e.image == null) return;
+    try {
+      final f = imageFile(e);
+      if (f.existsSync()) f.deleteSync();
+    } catch (_) {}
+  }
+
+  // ---------------------------------------------------------------- günlük plan
+  List<PlanItem> plansFor(String key) => plans.where((p) => p.date == key).toList();
+
+  List<PlanItem> overduePlans(String key) => plans.where((p) => !p.done && p.date.compareTo(key) < 0).toList();
+
+  void addPlan(PlanItem p) {
+    plans.add(p);
+    _commit();
+  }
+
+  void togglePlan(PlanItem p) {
+    p.done = !p.done;
+    _commit();
+  }
+
+  void deletePlan(PlanItem p) {
+    plans.remove(p);
+    _commit();
+  }
+
+  void carryOver(String key) {
+    for (final p in overduePlans(key)) {
+      p.date = key;
+    }
+    _commit();
+  }
+
+  int addDueToPlan(String key) {
+    final existing = plansFor(key).map((p) => p.topicId).toSet();
+    var n = 0;
+    for (final t in dueTopics()) {
+      if (existing.contains(t.id)) continue;
+      plans.add(PlanItem(id: newId(), date: key, title: t.title, subjectId: t.subjectId, topicId: t.id));
+      n++;
+    }
+    _commit();
+    return n;
+  }
+
+  // ---------------------------------------------------------------- çalışma süresi
+  bool get _counting => !timer.pomodoro || timer.phase == 'work';
+
+  int get timerElapsed =>
+      timer.accumulated +
+      (timer.running && timer.startedAt != null ? DateTime.now().difference(timer.startedAt!).inSeconds : 0);
+
+  bool get timerIdle => !timer.running && timer.accumulated == 0;
+
+  int get pomodoroTarget => (timer.phase == 'work' ? settings.pomodoroMin : settings.breakMin) * 60;
+
+  void _onTick(Timer _) {
+    if (!timer.running) return;
+    if (timer.pomodoro && timerElapsed >= pomodoroTarget) {
+      _completePhase();
+      return;
+    }
+    tick.value++;
+  }
+
+  void setPomodoro(bool v) {
+    if (!timerIdle) return;
+    timer.pomodoro = v;
+    timer.phase = 'work';
+    _commit();
+  }
+
+  void setTimerSubject(String? id) {
+    timer.subjectId = id;
+    _commit();
+  }
+
+  void timerStart() {
+    if (timer.running) return;
+    timer.running = true;
+    timer.startedAt = DateTime.now();
+    if (timer.pomodoro) {
+      final left = pomodoroTarget - timer.accumulated;
+      final work = timer.phase == 'work';
+      Notif.schedulePomodoro(
+        DateTime.now().add(Duration(seconds: left)),
+        work ? 'Odak süresi bitti 🎯' : 'Mola bitti ⏰',
+        work ? '${settings.breakMin} dakika mola ver, sonra devam.' : 'Yeni bir odak turuna başlayabilirsin.',
+      );
+    }
+    _commit();
+  }
+
+  void timerPause() {
+    if (!timer.running) return;
+    timer.accumulated = timerElapsed;
+    timer.running = false;
+    timer.startedAt = null;
+    Notif.cancelPomodoro();
+    _commit();
+  }
+
+  /// Süreyi kaydeder ve sıfırlar. Kaydedilen saniyeyi döner (kaydedilmediyse 0).
+  int timerFinish() {
+    final sec = timerElapsed;
+    var saved = 0;
+    if (_counting && sec >= 10) {
+      _addSession(sec, timer.subjectId);
+      saved = sec;
+    }
+    _resetTimer();
+    timer.phase = 'work';
+    _commit();
+    return saved;
+  }
+
+  void timerReset() {
+    _resetTimer();
+    timer.phase = 'work';
+    _commit();
+  }
+
+  void _resetTimer() {
+    timer.running = false;
+    timer.startedAt = null;
+    timer.accumulated = 0;
+    Notif.cancelPomodoro();
+  }
+
+  void _completePhase() {
+    if (timer.phase == 'work') {
+      _addSession(pomodoroTarget, timer.subjectId);
+      timer.phase = 'break';
+    } else {
+      timer.phase = 'work';
+    }
+    timer.running = false;
+    timer.startedAt = null;
+    timer.accumulated = 0;
+    tick.value++;
+    _commit();
+  }
+
+  void _addSession(int sec, String? subjectId) {
+    sessions.add(Session(
+      id: newId(),
+      start: DateTime.now().subtract(Duration(seconds: sec)),
+      seconds: sec,
+      subjectId: subjectId,
+    ));
+  }
+
+  void addManualSession(int minutes, String? subjectId) {
+    _addSession(minutes * 60, subjectId);
+    _commit();
+  }
+
+  void deleteSession(Session s) {
+    sessions.remove(s);
+    _commit();
+  }
+
+  int secondsOn(DateTime d) {
+    final k = dayKey(d);
+    var sum = 0;
+    for (final x in sessions) {
+      if (dayKey(x.start) == k) sum += x.seconds;
+    }
+    if (k == dayKey(DateTime.now()) && _counting) sum += timerElapsed;
+    return sum;
+  }
+
+  List<Session> sessionsOn(DateTime d) {
+    final k = dayKey(d);
+    final list = sessions.where((x) => dayKey(x.start) == k).toList();
+    list.sort((a, b) => b.start.compareTo(a.start));
+    return list;
+  }
+
+  Map<String?, int> secondsBySubject() {
+    final m = <String?, int>{};
+    for (final x in sessions) {
+      m[x.subjectId] = (m[x.subjectId] ?? 0) + x.seconds;
+    }
+    return m;
+  }
+
+  /// Arka arkaya çalışılan (süre kaydı ya da tekrar yapılan) gün sayısı.
+  int get streak {
+    final active = <String>{
+      for (final x in sessions) dayKey(x.start),
+      for (final t in allTopics)
+        for (final r in t.reviews) dayKey(r),
+    };
+    if (_counting && timerElapsed > 0) active.add(dayKey(DateTime.now()));
+    var d = dateOnly(DateTime.now());
+    if (!active.contains(dayKey(d))) d = d.subtract(const Duration(days: 1));
+    var n = 0;
+    while (active.contains(dayKey(d))) {
+      n++;
+      d = DateTime(d.year, d.month, d.day - 1);
+    }
+    return n;
+  }
+
+  // ---------------------------------------------------------------- ayarlar
+  void updateSettings(void Function(Settings s) change, {bool reschedule = true}) {
+    change(settings);
+    _commit(reschedule: reschedule);
+  }
+}

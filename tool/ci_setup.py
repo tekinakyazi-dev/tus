@@ -1,0 +1,48 @@
+"""`flutter create .` sonrası Android ayarlarını yapar (CI ve yerel kurulum için).
+
+- AndroidManifest.xml'i bildirim izinli sürümle değiştirir
+- build.gradle(.kts) dosyasına desugaring ekler (flutter_local_notifications için zorunlu)
+- iOS Info.plist'e kamera/galeri izin açıklamalarını ekler
+"""
+import pathlib
+import re
+import shutil
+
+root = pathlib.Path(__file__).resolve().parent.parent
+
+# 1) Manifest
+shutil.copy(root / "tool" / "AndroidManifest.xml", root / "android/app/src/main/AndroidManifest.xml")
+
+# 2) Desugaring
+kts = root / "android/app/build.gradle.kts"
+groovy = root / "android/app/build.gradle"
+if kts.exists():
+    s = kts.read_text()
+    if "isCoreLibraryDesugaringEnabled" not in s:
+        s = re.sub(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", s, count=1)
+        s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+        kts.write_text(s)
+elif groovy.exists():
+    s = groovy.read_text()
+    if "coreLibraryDesugaringEnabled" not in s:
+        s = re.sub(r"compileOptions\s*\{", "compileOptions {\n        coreLibraryDesugaringEnabled true", s, count=1)
+        s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+        groovy.write_text(s)
+else:
+    raise SystemExit("android/app/build.gradle(.kts) bulunamadı")
+
+# 3) iOS izin metinleri
+plist = root / "ios/Runner/Info.plist"
+if plist.exists():
+    s = plist.read_text()
+    if "NSCameraUsageDescription" not in s:
+        add = (
+            "\t<key>NSCameraUsageDescription</key>\n"
+            "\t<string>Tabloların fotoğrafını çekip konulara eklemek için.</string>\n"
+            "\t<key>NSPhotoLibraryUsageDescription</key>\n"
+            "\t<string>Galeriden fotoğraf seçip konulara eklemek için.</string>\n"
+        )
+        s = s.replace("<dict>\n", "<dict>\n" + add, 1)
+        plist.write_text(s)
+
+print("Android/iOS ayarları tamam")

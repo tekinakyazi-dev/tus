@@ -1,0 +1,61 @@
+name: Derle (Android APK)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter sürümü
+        run: flutter --version
+
+      - name: Platform klasörlerini oluştur
+        run: |
+          flutter create . --org com.tusdefterim --project-name tus_defterim --platforms android,ios
+          python3 tool/ci_setup.py
+
+      - name: Paketleri indir
+        run: flutter pub get
+
+      - name: Kod analizi
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Testler
+        run: flutter test
+
+      - name: APK derle
+        run: flutter build apk --release
+
+      - name: APK'yı yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: tus-defterim-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Telefondan indirilecek sürüm oluştur
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: TUS Defterim (derleme ${{ github.run_number }})
+          body: Telefonuna app-release.apk dosyasını indirip kur.
+          files: build/app/outputs/flutter-apk/app-release.apk

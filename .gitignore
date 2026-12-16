@@ -1,0 +1,18 @@
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.idea/
+*.iml
+.DS_Store
+# Platform klasörleri derlemede `flutter create .` ile üretilir
+android/
+ios/
+linux/
+macos/
+windows/
+web/
+pubspec.lock

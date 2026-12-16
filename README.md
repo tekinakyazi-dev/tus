@@ -1,0 +1,71 @@
+# TUS Defterim (Flutter)
+
+TUS'a hazırlananlar için kişisel çalışma defteri. Her şey telefonda saklanır, internet gerekmez.
+
+## Özellikler
+
+**İstenenler**
+- **11 ders, konu konu başlıklar** — Temel (Anatomi, Fizyoloji, Biyokimya, Mikrobiyoloji, Patoloji, Farmakoloji) ve Klinik (Dahiliye, Pediatri, Genel Cerrahi, Kadın Doğum, Küçük Stajlar). Konular hazır gelir; eklenebilir, adı değiştirilebilir, silinebilir.
+- **Konu sayfası** — fotoğraf çek / galeriden çoklu seç / not yaz. Fotoğraflar tam ekran açılır, iki parmakla yakınlaştırılır, sağa-sola kaydırılır (çift dokun: yakınlaştırmayı sıfırla). Fotoğraflara açıklama eklenebilir, kayıtlar yukarı-aşağı taşınabilir.
+- **Günlük plan** — haftalık şerit, tarih seçimi, görevi ders/konuya bağlama, süre, ilerleme çubuğu.
+- **Kronometre** — günlük hedef halkası, derse göre süre kaydı, bugünkü oturumlar.
+- **"Uzun süredir tekrar etmiyorsunuz" bildirimi** — açılırsa her gün seçilen saatte, en uzun süredir bakılmayan konudan hatırlatma gelir; bildirime dokununca o konu açılır.
+
+**Eklenenler**
+- **Aralıklı tekrar (spaced repetition)** — "Tekrar ettim" tuşu; aralık 1-2-4-7-15-30-60 gün diye uzar. Zayıf işaretli konular daha sık, iyi işaretliler daha seyrek gelir. Ana sayfada "bugün tekrar zamanı gelenler" kartı.
+- **Zayıf / Orta / İyi** işaretleme ve **yıldızlama**; konu listesinde sıralama (en uzun süredir bakılmayan, zayıflar önce, yıldızlılar).
+- **Arama** — konu adı, not ve fotoğraf açıklamalarında (Türkçe harflere duyarlı).
+- **Pomodoro** — odak/mola süreleri ayarlanır, süre bitince uygulama kapalıyken de bildirim gelir.
+- **Plana akıllı ekleme** — tekrar zamanı gelen konuları tek tuşla plana ekle; dünden kalan görevleri bugüne taşı; konuyu tekrar edince plandaki görev kendiliğinden işaretlenir.
+- **Elle süre ekleme** (kütüphanede telefonsuz çalışılan süre için).
+- **İstatistik** — gün serisi, son 7 gün grafiği, ders bazında süre ve kapsam yüzdesi, zayıf konular.
+- **Sınav geri sayımı**, açık/koyu tema.
+
+## Derleme
+
+**GitHub'da (otomatik):** `main` dalına her gönderimde GitHub Actions APK derler. Telefonundan
+deponun **Releases** sayfasına girip en son `app-release.apk` dosyasını indirip kurabilirsin
+(Android "bilinmeyen kaynaklara izin ver" diye sorabilir).
+
+**Kendi bilgisayarında:** Flutter 3.44+ gerekli.
+
+```bash
+flutter create . --org com.tusdefterim --project-name tus_defterim --platforms android,ios
+python3 tool/ci_setup.py   # bildirim izinleri, desugaring, iOS izin metinleri
+flutter run
+```
+
+iOS'ta uygulama açıkken de bildirim görünsün diye `ios/Runner/AppDelegate.swift` içinde
+`didFinishLaunchingWithOptions`'a, `return`'den önce şunu ekle:
+
+```swift
+UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate
+```
+
+## Dosya yapısı
+
+```
+lib/
+  main.dart                 Uygulama, tema, alt menü
+  models.dart               Ders, konu, not/fotoğraf, plan, oturum, ayar modelleri + tekrar algoritması
+  store.dart                Tüm veri ve işlemler (JSON dosyası + fotoğraf klasörü)
+  notifications.dart        Tekrar hatırlatmaları ve pomodoro bildirimi
+  tus_data.dart             11 ders ve başlangıç konu listeleri
+  widgets.dart              Ortak yardımcılar
+  screens/
+    subjects_screen.dart    Ana sayfa: dersler, geri sayım, tekrar kartı
+    topics_screen.dart      Bir dersin konuları
+    topic_detail_screen.dart Konu sayfası, not editörü, tam ekran fotoğraf
+    review_screen.dart      Tekrar zamanı gelenler / uzun süredir bakılmayanlar
+    search_screen.dart      Arama
+    plan_screen.dart        Günlük plan
+    timer_screen.dart       Kronometre ve pomodoro
+    stats_screen.dart       İstatistik
+    settings_screen.dart    Ayarlar
+```
+
+## Notlar
+
+- Veriler `uygulama klasörü/tus_data.json`, fotoğraflar `tus_images/` içinde durur. Dosya bozulursa silinmez, `.bozuk_...` adıyla yedeklenir.
+- Tekrar hatırlatmaları önümüzdeki 7 gün için kurulur ve uygulama her açıldığında / bir konu tekrar edildiğinde yenilenir.
+- Android 14+'da "tam zamanlı alarm" izni kapalıysa pomodoro bildirimi birkaç dakika gecikebilir; Ayarlar › Uygulamalar › TUS Defterim › Alarmlar ve hatırlatıcılar'dan açılabilir.
