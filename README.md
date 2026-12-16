@@ -21,6 +21,23 @@ TUS'a hazırlananlar için kişisel çalışma defteri. Her şey telefonda sakla
 - **İstatistik** — gün serisi, son 7 gün grafiği, ders bazında süre ve kapsam yüzdesi, zayıf konular.
 - **Sınav geri sayımı**, açık/koyu tema.
 
+## Sosyal özellikler (Supabase)
+
+Sunucu: Supabase projesi `tus-defterim` (eu-central-1). Defter telefonda kalır; sadece paylaşılanlar sunucuya gider.
+
+- **Hesap:** e-posta + şifre, benzersiz kullanıcı adı (3-20 karakter, a-z 0-9 _ .), ad, okul/dönem, hakkında, profil fotoğrafı
+- **Takip:** hesaplar varsayılan **gizli**; takip isteği gönderilir, karşı taraf onaylayınca paylaşımlar görünür. Herkese açık hesaplar istek beklemeden takip edilir. Takipçi çıkarma, isteği reddetme
+- **Paylaşım:** bir konunun sayfasındaki paylaş düğmesiyle o konunun not/fotoğraflarından seç ya da yeni fotoğraf çek (en fazla 10)
+- **Akış:** Takip ettiklerim / Keşfet (herkese açık hesaplar), sonsuz kaydırma, çift dokunarak beğeni
+- **Beğeni, yorum, bildirimler:** takip isteği, kabul, beğeni ve yorum bildirimleri; okunmamış rozetleri
+- **Defterime ekle:** başkasının paylaşımını kendi defterinde aynı ders/konuya kopyalar (internetsiz de durur)
+- **Haftalık çalışma sıralaması:** sen + takip ettiklerin, son 7 gün (profilden gizlenebilir)
+- **Hesabı sil:** tüm sunucu verisi silinir
+
+Güvenlik veritabanı kurallarıyla (RLS) sağlanır: gizli hesabın paylaşımı, fotoğrafı, beğenisi ve yorumu yalnızca onaylı takipçilere görünür; sayaçlar istemciden değiştirilemez.
+
+**Supabase panelinde önerilen ayar:** Authentication › Sign In / Providers › Email › *Confirm email* kapalı (yoksa her kayıtta onay e-postası gider; ücretsiz e-posta gönderimi saatte birkaç e-postayla sınırlı).
+
 ## Derleme
 
 **GitHub'da (otomatik):** `main` dalına her gönderimde GitHub Actions APK derler. Telefonundan

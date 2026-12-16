@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../theme.dart';
-import '../ui.dart';
 import '../widgets.dart';
 import 'profile_screen.dart';
 import 'social_models.dart';
