@@ -49,7 +49,8 @@ jobs:
       - name: Ekran görüntüleri
         id: shots
         continue-on-error: true
-        run: flutter test screenshots --update-goldens
+        run: flutter test screenshots --update-goldens --timeout 90s -r expanded
+        timeout-minutes: 15
 
       - name: Ekran görüntülerini yükle
         if: always()
