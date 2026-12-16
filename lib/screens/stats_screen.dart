@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../models.dart';
 import '../store.dart';
+import '../theme.dart';
+import '../ui.dart';
 import '../widgets.dart';
 import 'topic_detail_screen.dart';
 
@@ -13,7 +15,8 @@ class StatsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppStore>();
-    final cs = Theme.of(context).colorScheme;
+    final p = context.pal;
+    final tt = Theme.of(context).textTheme;
     final now = DateTime.now();
 
     final days = List.generate(7, (i) => DateTime(now.year, now.month, now.day - 6 + i));
@@ -23,44 +26,39 @@ class StatsScreen extends StatelessWidget {
     final maxV = [goal, ...vals].reduce((a, b) => a > b ? a : b);
 
     final bySubject = s.secondsBySubject();
-    final maxSub = bySubject.values.fold<int>(1, (a, b) => a > b ? a : b);
     final totalReviews = s.allTopics.fold<int>(0, (a, t) => a + t.reviewCount);
     final totalPhotos = s.allTopics.fold<int>(0, (a, t) => a + t.photoCount);
+    final allTopics = s.allTopics.length;
+    final reviewedTopics = s.allTopics.where((t) => t.reviewCount > 0).length;
     final weak = s.allTopics.where((t) => t.level == 1).toList();
 
-    Widget tile(IconData icon, String value, String label) => Expanded(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-              child: Column(
-                children: [
-                  Icon(icon, color: cs.primary),
-                  const SizedBox(height: 6),
-                  Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                  Text(label, style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
-                ],
-              ),
-            ),
-          ),
-        );
-
     return Scaffold(
-      appBar: AppBar(title: const Text('İstatistik')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
-        children: [
-          Row(children: [
-            tile(Icons.local_fire_department_outlined, '${s.streak}', 'gün seri'),
-            tile(Icons.schedule, fmtShort(weekTotal), 'son 7 gün'),
-            tile(Icons.replay, '$totalReviews', 'tekrar'),
-            tile(Icons.photo_outlined, '$totalPhotos', 'fotoğraf'),
-          ]),
-          const SectionHeader('SON 7 GÜN'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+          children: [
+            PageHeader(subtitle: 'Son 7 günde ${fmtDur(weekTotal)}', title: 'İstatistik'),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 1.45,
+              children: [
+                _StatTile(Icons.local_fire_department_rounded, AppColors.orange, '${s.streak}', 'gün seri'),
+                _StatTile(Icons.schedule_rounded, AppColors.primary, fmtShort(weekTotal), 'son 7 gün'),
+                _StatTile(Icons.replay_rounded, AppColors.green, '$totalReviews', 'toplam tekrar'),
+                _StatTile(Icons.photo_library_rounded, AppColors.pink, '$totalPhotos', 'fotoğraf'),
+              ],
+            ),
+            const SectionTitle('Haftalık çalışma'),
+            AppCard(
+              padding: const EdgeInsets.fromLTRB(12, 18, 12, 14),
               child: SizedBox(
-                height: 170,
+                height: 180,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -69,22 +67,33 @@ class StatsScreen extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            Text(vals[i] == 0 ? '' : fmtShort(vals[i]), style: const TextStyle(fontSize: 10)),
-                            const SizedBox(height: 4),
+                            Text(vals[i] == 0 ? '' : fmtShort(vals[i]),
+                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: p.muted)),
+                            const SizedBox(height: 6),
                             Container(
-                              height: maxV == 0 ? 0 : 110 * vals[i] / maxV,
-                              margin: const EdgeInsets.symmetric(horizontal: 6),
+                              height: maxV == 0 ? 6 : 6 + 112 * vals[i] / maxV,
+                              margin: const EdgeInsets.symmetric(horizontal: 7),
                               decoration: BoxDecoration(
-                                color: vals[i] >= goal ? Colors.green : cs.primary,
-                                borderRadius: BorderRadius.circular(6),
+                                borderRadius: BorderRadius.circular(10),
+                                color: vals[i] == 0 ? p.surface2 : null,
+                                gradient: vals[i] == 0
+                                    ? null
+                                    : LinearGradient(
+                                        begin: Alignment.bottomCenter,
+                                        end: Alignment.topCenter,
+                                        colors: vals[i] >= goal
+                                            ? const [AppColors.teal, AppColors.green]
+                                            : const [AppColors.primary, AppColors.violet],
+                                      ),
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             Text(
                               DateFormat('E').format(days[i]),
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: i == 6 ? FontWeight.bold : FontWeight.normal,
+                                fontSize: 11.5,
+                                fontWeight: i == 6 ? FontWeight.w800 : FontWeight.w600,
+                                color: i == 6 ? p.text : p.muted,
                               ),
                             ),
                           ],
@@ -94,63 +103,107 @@ class StatsScreen extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          const SectionHeader('DERSLER'),
-          Card(
-            child: Column(
-              children: [
-                for (final sub in s.subjects) _subjectRow(context, sub, bySubject[sub.id] ?? 0, maxSub),
-              ],
-            ),
-          ),
-          if (weak.isNotEmpty) ...[
-            const SectionHeader('ZAYIF İŞARETLEDİĞİN KONULAR'),
-            Card(
+            SectionTitle('Dersler',
+                trailingText: allTopics == 0 ? null : '%${(reviewedTopics * 100 / allTopics).round()} kapsam'),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(
                 children: [
-                  for (final t in weak)
-                    ListTile(
-                      dense: true,
-                      leading: const Icon(Icons.circle, size: 12, color: Colors.redAccent),
-                      title: Text(t.title),
-                      subtitle: Text('${s.subject(t.subjectId)?.name ?? ''} · ${agoText(t)}'),
-                      onTap: () => push(context, TopicDetailScreen(topicId: t.id)),
-                    ),
+                  for (var i = 0; i < s.subjects.length; i++) ...[
+                    if (i > 0) Divider(indent: 64, color: p.border),
+                    _SubjectRow(subject: s.subjects[i], seconds: bySubject[s.subjects[i].id] ?? 0),
+                  ],
                 ],
               ),
             ),
+            if (weak.isNotEmpty) ...[
+              const SectionTitle('Zayıf işaretlediklerin'),
+              AppCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  children: [
+                    for (final t in weak)
+                      ListTile(
+                        leading: const Icon(Icons.circle, size: 10, color: AppColors.red),
+                        minLeadingWidth: 10,
+                        title: Text(t.title),
+                        subtitle: Text('${s.subject(t.subjectId)?.name ?? ''} · ${agoText(t)}'),
+                        trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+                        onTap: () => push(context, TopicDetailScreen(topicId: t.id)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            if (weak.isEmpty) const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text('Toplam $allTopics konunun $reviewedTopics tanesi en az bir kez tekrar edildi.',
+                  style: tt.bodySmall, textAlign: TextAlign.center),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile(this.icon, this.color, this.value, this.label);
+  final IconData icon;
+  final Color color;
+  final String value, label;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IconBadge(icon, color: color, size: 36),
+          const Spacer(),
+          Text(value, style: tt.headlineSmall),
+          Text(label, style: tt.bodySmall),
         ],
       ),
     );
   }
+}
 
-  Widget _subjectRow(BuildContext context, Subject sub, int sec, int maxSec) {
-    final color = Color(sub.color);
-    final total = sub.topics.length;
-    final reviewed = sub.topics.where((t) => t.reviewCount > 0).length;
-    final pct = total == 0 ? 0 : (reviewed * 100 / total).round();
+class _SubjectRow extends StatelessWidget {
+  const _SubjectRow({required this.subject, required this.seconds});
+  final Subject subject;
+  final int seconds;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final color = subjectColor(subject.id);
+    final total = subject.topics.length;
+    final reviewed = subject.topics.where((t) => t.reviewCount > 0).length;
+    final v = total == 0 ? 0.0 : reviewed / total;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.fromLTRB(14, 10, 16, 10),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(subjectIcon(sub.id), size: 18, color: color),
-              const SizedBox(width: 8),
-              Expanded(child: Text(sub.name, style: const TextStyle(fontWeight: FontWeight.w600))),
-              Text('%$pct kapsam · ${fmtDur(sec)}', style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: maxSec == 0 ? 0 : sec / maxSec,
-              minHeight: 6,
-              color: color,
-              backgroundColor: color.withAlpha(30),
+          IconBadge(subjectIcon(subject.id), color: color, size: 36),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(subject.name, style: tt.titleSmall)),
+                    Text(seconds == 0 ? '%${(v * 100).round()}' : '%${(v * 100).round()} · ${fmtShort(seconds)}',
+                        style: tt.labelMedium),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                SoftBar(value: v, color: color),
+              ],
             ),
           ),
         ],

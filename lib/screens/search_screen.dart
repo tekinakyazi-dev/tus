@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models.dart';
 import '../store.dart';
+import '../ui.dart';
 import '../widgets.dart';
 import 'topic_detail_screen.dart';
 
@@ -20,6 +21,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppStore>();
+    final tt = Theme.of(context).textTheme;
     final q = trLower(_q.trim());
     final results = <(Topic, String)>[];
     if (q.length >= 2) {
@@ -37,30 +39,59 @@ class _SearchScreenState extends State<SearchScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: TextField(
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'Konu, not veya açıklama ara…', border: InputBorder.none),
-          onChanged: (v) => setState(() => _q = v),
+        titleSpacing: 0,
+        title: Padding(
+          padding: const EdgeInsets.only(right: 16),
+          child: TextField(
+            autofocus: true,
+            decoration: const InputDecoration(
+              hintText: 'Konu, not veya açıklama ara',
+              prefixIcon: Icon(Icons.search_rounded),
+              contentPadding: EdgeInsets.symmetric(vertical: 12),
+            ),
+            onChanged: (v) => setState(() => _q = v),
+          ),
         ),
       ),
       body: q.length < 2
-          ? const EmptyHint(icon: Icons.search, text: 'En az 2 harf yaz.\nFotoğraflara açıklama eklersen onlar da aranır.')
+          ? const EmptyState(
+              icon: Icons.manage_search_rounded,
+              title: 'Ne arıyorsun?',
+              text: 'En az 2 harf yaz. Fotoğraflara açıklama eklersen onlar da aranır.',
+            )
           : results.isEmpty
-              ? const EmptyHint(icon: Icons.search_off, text: 'Sonuç bulunamadı')
+              ? const EmptyState(icon: Icons.search_off_rounded, title: 'Sonuç bulunamadı')
               : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                   itemCount: results.length,
                   itemBuilder: (context, i) {
                     final (t, snippet) = results[i];
                     final sub = s.subject(t.subjectId);
-                    return ListTile(
-                      leading: Icon(subjectIcon(t.subjectId), color: sub == null ? null : Color(sub.color)),
-                      title: Text(t.title),
-                      subtitle: Text(
-                        snippet.isEmpty ? (sub?.name ?? '') : '${sub?.name ?? ''} · $snippet',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    return AppCard(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
                       onTap: () => push(context, TopicDetailScreen(topicId: t.id)),
+                      child: Row(
+                        children: [
+                          IconBadge(subjectIcon(t.subjectId), color: subjectColor(t.subjectId), size: 40),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(t.title, style: tt.titleSmall?.copyWith(fontSize: 15)),
+                                const SizedBox(height: 2),
+                                Text(
+                                  snippet.isEmpty ? (sub?.name ?? '') : snippet,
+                                  style: tt.bodySmall,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     );
                   },
                 ),

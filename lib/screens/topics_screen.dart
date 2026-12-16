@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../models.dart';
 import '../store.dart';
+import '../theme.dart';
+import '../ui.dart';
 import '../widgets.dart';
 import 'topic_detail_screen.dart';
 
@@ -15,100 +17,114 @@ class TopicsScreen extends StatefulWidget {
 }
 
 class _TopicsScreenState extends State<TopicsScreen> {
-  int _sort = 0; // 0 sıralı, 1 en eski tekrar, 2 zayıflar önce, 3 yıldızlılar
-
-  static const _sortLabels = ['Varsayılan sıra', 'En uzun süredir bakılmayan', 'Zayıflar önce', 'Sadece yıldızlılar'];
+  int _filter = 0;
+  static const _filters = ['Tümü', 'Uzun süredir', 'Zayıflar önce', 'Yıldızlı', 'Tekrar zamanı'];
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppStore>();
     final sub = s.subject(widget.subjectId);
     if (sub == null) return const Scaffold();
+    final tt = Theme.of(context).textTheme;
+    final color = subjectColor(sub.id);
 
     var list = [...sub.topics];
-    switch (_sort) {
+    switch (_filter) {
       case 1:
         list.sort((a, b) => (b.daysSince ?? 99999).compareTo(a.daysSince ?? 99999));
       case 2:
-        const rank = [1, 0, 2, 3]; // belirsiz=1, zayıf=0, orta=2, iyi=3
+        const rank = [1, 0, 2, 3];
         list.sort((a, b) => rank[a.level].compareTo(rank[b.level]));
       case 3:
         list = list.where((t) => t.starred).toList();
+      case 4:
+        list = list.where((t) => t.isDue).toList();
     }
 
-    final color = Color(sub.color);
+    final total = sub.topics.length;
+    final reviewed = sub.topics.where((t) => t.reviewCount > 0).length;
+    final photos = sub.topics.fold<int>(0, (a, t) => a + t.photoCount);
+    final pct = total == 0 ? 0.0 : reviewed / total;
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(sub.name),
-        actions: [
-          PopupMenuButton<int>(
-            icon: const Icon(Icons.sort),
-            tooltip: 'Sırala',
-            onSelected: (v) => setState(() => _sort = v),
-            itemBuilder: (_) => [
-              for (var i = 0; i < _sortLabels.length; i++)
-                CheckedPopupMenuItem(value: i, checked: _sort == i, child: Text(_sortLabels[i])),
-            ],
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Konu ekle',
+      appBar: AppBar(),
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           final title = await askText(context, title: 'Yeni konu', hint: 'Örn. Glikojen depo hastalıkları', ok: 'Ekle');
           if (title != null) s.addTopic(sub, title);
         },
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Konu ekle'),
       ),
-      body: list.isEmpty
-          ? EmptyHint(
-              icon: _sort == 3 ? Icons.star_border : Icons.topic_outlined,
-              text: _sort == 3 ? 'Yıldızlı konu yok.\nÖnemli konuları yıldızla işaretleyebilirsin.' : 'Henüz konu yok. + ile ekle.',
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.only(bottom: 96),
-              itemCount: list.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, indent: 56),
-              itemBuilder: (context, i) {
-                final t = list[i];
-                final info = [
-                  agoText(t),
-                  if (t.photoCount > 0) '${t.photoCount} foto',
-                  if (t.noteCount > 0) '${t.noteCount} not',
-                ].join(' · ');
-                return ListTile(
-                  leading: CircleAvatar(
-                    radius: 18,
-                    backgroundColor: color.withAlpha(30),
-                    child: Icon(Icons.circle, size: 12, color: levelColors[t.level]),
-                  ),
-                  title: Text(t.title),
-                  subtitle: Text(info),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (t.isDue) Icon(Icons.replay, size: 20, color: Theme.of(context).colorScheme.primary),
-                      if (t.starred) const Icon(Icons.star, size: 20, color: Colors.amber),
-                    ],
-                  ),
-                  onTap: () => push(context, TopicDetailScreen(topicId: t.id)),
-                  onLongPress: () => _topicMenu(context, s, t),
-                );
-              },
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
+        children: [
+          Row(
+            children: [
+              IconBadge(subjectIcon(sub.id), color: color, size: 58),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(sub.name, style: tt.headlineMedium),
+                    const SizedBox(height: 2),
+                    Text('$total konu · $photos fotoğraf', style: tt.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(child: SoftBar(value: pct, color: color, height: 8)),
+              const SizedBox(width: 12),
+              Text('%${(pct * 100).round()} tekrar edildi', style: tt.labelMedium),
+            ],
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _filters.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, i) => ChoicePill(
+                label: _filters[i],
+                selected: _filter == i,
+                onTap: () => setState(() => _filter = i),
+              ),
             ),
+          ),
+          const SizedBox(height: 14),
+          if (list.isEmpty)
+            EmptyState(
+              icon: _filter == 3 ? Icons.star_outline_rounded : Icons.topic_outlined,
+              color: color,
+              title: _filter == 3
+                  ? 'Yıldızlı konu yok'
+                  : _filter == 4
+                      ? 'Tekrar zamanı gelen konu yok'
+                      : 'Henüz konu yok',
+              text: _filter == 3 ? 'Önemli konuları yıldızla, burada topla.' : null,
+            ),
+          for (final t in list)
+            _TopicCard(topic: t, onLongPress: () => _topicMenu(context, s, t)),
+        ],
+      ),
     );
   }
 
   void _topicMenu(BuildContext context, AppStore s, Topic t) {
     showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (c) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(t.starred ? Icons.star : Icons.star_border),
+              leading: Icon(t.starred ? Icons.star_rounded : Icons.star_outline_rounded),
               title: Text(t.starred ? 'Yıldızı kaldır' : 'Yıldızla'),
               onTap: () {
                 Navigator.pop(c);
@@ -125,8 +141,8 @@ class _TopicsScreenState extends State<TopicsScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('Sil'),
+              leading: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
+              title: const Text('Sil', style: TextStyle(color: AppColors.red)),
               onTap: () async {
                 Navigator.pop(c);
                 final ok = await confirmDialog(
@@ -134,8 +150,77 @@ class _TopicsScreenState extends State<TopicsScreen> {
                 if (ok) s.deleteTopic(t);
               },
             ),
+            const SizedBox(height: 8),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TopicCard extends StatelessWidget {
+  const _TopicCard({required this.topic, required this.onLongPress});
+  final Topic topic;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = topic;
+    final p = context.pal;
+    final tt = Theme.of(context).textTheme;
+    final meta = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.muted);
+
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      onTap: () => push(context, TopicDetailScreen(topicId: t.id)),
+      onLongPress: onLongPress,
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 38,
+            decoration: BoxDecoration(
+              color: t.level == 0 ? p.border : levelColors[t.level],
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t.title, style: tt.titleSmall?.copyWith(fontSize: 15)),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Icons.history_rounded, size: 14, color: p.muted),
+                    const SizedBox(width: 4),
+                    Flexible(child: Text(agoText(t), style: meta, overflow: TextOverflow.ellipsis)),
+                    if (t.photoCount > 0) ...[
+                      const SizedBox(width: 10),
+                      Icon(Icons.image_outlined, size: 14, color: p.muted),
+                      const SizedBox(width: 3),
+                      Text('${t.photoCount}', style: meta),
+                    ],
+                    if (t.noteCount > 0) ...[
+                      const SizedBox(width: 10),
+                      Icon(Icons.notes_rounded, size: 14, color: p.muted),
+                      const SizedBox(width: 3),
+                      Text('${t.noteCount}', style: meta),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (t.isDue) const PillTag('Tekrar', color: AppColors.orange),
+          if (t.starred)
+            const Padding(
+              padding: EdgeInsets.only(left: 6),
+              child: Icon(Icons.star_rounded, color: AppColors.amber, size: 22),
+            ),
+        ],
       ),
     );
   }

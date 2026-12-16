@@ -1,0 +1,138 @@
+// Tasarımı kontrol etmek için her ekranın görüntüsünü üretir.
+// Çalıştırma: flutter test screenshots --update-goldens
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:tus_defterim/main.dart';
+import 'package:tus_defterim/models.dart';
+import 'package:tus_defterim/screens/review_screen.dart';
+import 'package:tus_defterim/screens/settings_screen.dart';
+import 'package:tus_defterim/screens/topic_detail_screen.dart';
+import 'package:tus_defterim/screens/topics_screen.dart';
+import 'package:tus_defterim/store.dart';
+import 'package:tus_defterim/theme.dart';
+
+late AppStore store;
+
+Future<void> _loadFonts() async {
+  final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List<dynamic>;
+  for (final f in manifest) {
+    final m = f as Map<String, dynamic>;
+    final loader = FontLoader(m['family'] as String);
+    for (final font in m['fonts'] as List<dynamic>) {
+      loader.addFont(rootBundle.load((font as Map<String, dynamic>)['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
+void _seedDemo(AppStore s) {
+  final now = DateTime.now();
+  DateTime ago(int d, [int h = 10]) => DateTime(now.year, now.month, now.day - d, h);
+
+  s.settings.examDate = dayKey(DateTime(now.year, now.month, now.day + 128));
+  s.settings.dailyGoalMin = 360;
+
+  final bio = s.subject('biyokimya')!;
+  bio.topics[8]
+    ..reviews.addAll([ago(20), ago(12), ago(3)])
+    ..level = 2
+    ..starred = true
+    ..entries.addAll([
+      Entry(id: 'n1', type: 'text', text: 'Yağda eriyen vitaminler: A, D, E, K\nB12 eksikliği → megaloblastik anemi + nörolojik bulgular', createdAt: ago(20)),
+      Entry(id: 'n2', type: 'text', text: 'Biotin: karboksilasyon reaksiyonlarının koenzimi (piruvat karboksilaz, asetil-KoA karboksilaz).', createdAt: ago(19)),
+    ]);
+  bio.topics[3]
+    ..reviews.addAll([ago(9)])
+    ..level = 1
+    ..entries.add(Entry(id: 'n3', type: 'text', text: 'Glikojen depo hastalıkları tablosu', createdAt: ago(9)));
+  bio.topics[4]
+    ..reviews.addAll([ago(14), ago(5)])
+    ..level = 3;
+  bio.topics[1].reviews.add(ago(1));
+  bio.topics[6].entries.add(Entry(id: 'n4', type: 'text', text: 'Pürin sentezi', createdAt: ago(16)));
+
+  for (final id in ['anatomi', 'fizyoloji', 'patoloji', 'farmakoloji', 'dahiliye', 'pediatri']) {
+    final sub = s.subject(id)!;
+    for (var i = 0; i < sub.topics.length; i += (id.length % 3) + 2) {
+      sub.topics[i].reviews.add(ago(i + 1));
+      sub.topics[i].level = i % 4 == 0 ? 1 : 2;
+    }
+  }
+
+  final hours = [4.5, 6.2, 3.1, 7.0, 5.4, 6.6, 2.2];
+  final subs = ['biyokimya', 'patoloji', 'farmakoloji', 'dahiliye', 'mikrobiyoloji', 'fizyoloji', 'biyokimya'];
+  for (var d = 0; d < 7; d++) {
+    final sec = (hours[d] * 3600).round();
+    s.sessions.add(Session(id: 's$d', start: ago(6 - d, 9), seconds: sec ~/ 2, subjectId: subs[d]));
+    s.sessions.add(Session(id: 't$d', start: ago(6 - d, 15), seconds: sec - sec ~/ 2, subjectId: subs[(d + 2) % 7]));
+  }
+
+  final k = dayKey(now);
+  s.plans.addAll([
+    PlanItem(id: 'p1', date: k, title: 'Vitaminler tekrar', subjectId: 'biyokimya', topicId: bio.topics[8].id, done: true),
+    PlanItem(id: 'p2', date: k, title: '100 soru · Patoloji', subjectId: 'patoloji', minutes: 120),
+    PlanItem(id: 'p3', date: k, title: 'Deneme analizi', minutes: 45),
+    PlanItem(id: 'p4', date: k, title: 'Kardiyoloji video', subjectId: 'dahiliye', minutes: 90),
+  ]);
+  s.timer.subjectId = 'biyokimya';
+}
+
+Widget _app(Widget home, ThemeMode mode) => ChangeNotifierProvider.value(
+      value: store,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
+        themeMode: mode,
+        locale: const Locale('tr'),
+        supportedLocales: const [Locale('tr')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: home,
+      ),
+    );
+
+Future<void> _shoot(WidgetTester t, String name, Widget home, {ThemeMode mode = ThemeMode.light}) async {
+  t.view.physicalSize = const Size(1170, 2532);
+  t.view.devicePixelRatio = 3;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(_app(home, mode));
+  await t.pump(const Duration(milliseconds: 600));
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+}
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    Intl.defaultLocale = 'tr';
+    await initializeDateFormatting('tr');
+    await _loadFonts();
+    final dir = await Directory.systemTemp.createTemp('tus_ss');
+    store = AppStore();
+    await store.load(dir: dir, ticker: false);
+    _seedDemo(store);
+  });
+
+  testWidgets('01 ana sayfa', (t) => _shoot(t, '01_ana_sayfa', const HomeShell()));
+  testWidgets('02 ana sayfa koyu', (t) => _shoot(t, '02_ana_sayfa_koyu', const HomeShell(), mode: ThemeMode.dark));
+  testWidgets('03 konular', (t) => _shoot(t, '03_konular', const TopicsScreen(subjectId: 'biyokimya')));
+  testWidgets('04 konu', (t) => _shoot(t, '04_konu', TopicDetailScreen(topicId: store.subject('biyokimya')!.topics[8].id)));
+  testWidgets('05 bos konu', (t) => _shoot(t, '05_bos_konu', TopicDetailScreen(topicId: store.subject('anatomi')!.topics[1].id)));
+  testWidgets('06 plan', (t) => _shoot(t, '06_plan', const HomeShell(initialTab: 1)));
+  testWidgets('07 odak', (t) => _shoot(t, '07_odak', const HomeShell(initialTab: 2)));
+  testWidgets('08 odak koyu', (t) => _shoot(t, '08_odak_koyu', const HomeShell(initialTab: 2), mode: ThemeMode.dark));
+  testWidgets('09 istatistik', (t) => _shoot(t, '09_istatistik', const HomeShell(initialTab: 3)));
+  testWidgets('10 tekrar', (t) => _shoot(t, '10_tekrar', const ReviewScreen()));
+  testWidgets('11 ayarlar', (t) => _shoot(t, '11_ayarlar', const SettingsScreen()));
+}

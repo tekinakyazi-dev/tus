@@ -1,23 +1,40 @@
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'theme.dart';
 
 const levelLabels = ['Belirsiz', 'Zayıf', 'Orta', 'İyi'];
-const levelColors = <Color>[Colors.blueGrey, Colors.redAccent, Colors.orange, Colors.green];
+const levelColors = <Color>[Color(0xFFB4B4C0), AppColors.red, AppColors.amber, AppColors.green];
+
+/// Derslerin uyumlu, modern renk paleti (kayıtlı renkten bağımsız).
+Color subjectColor(String? id) => switch (id) {
+      'anatomi' => const Color(0xFFF0506E),
+      'fizyoloji' => const Color(0xFFFF8A4C),
+      'biyokimya' => const Color(0xFFF2A900),
+      'mikrobiyoloji' => const Color(0xFF12B886),
+      'patoloji' => const Color(0xFF0EA5A4),
+      'farmakoloji' => const Color(0xFF3B82F6),
+      'dahiliye' => const Color(0xFF7C5CFF),
+      'pediatri' => const Color(0xFFEC4899),
+      'cerrahi' => const Color(0xFF06B6D4),
+      'kadindogum' => const Color(0xFFB45CE8),
+      'kucukstajlar' => const Color(0xFF64748B),
+      _ => const Color(0xFF8E8E9C),
+    };
 
 IconData subjectIcon(String? id) => switch (id) {
-      'anatomi' => Icons.accessibility_new,
-      'fizyoloji' => Icons.monitor_heart_outlined,
-      'biyokimya' => Icons.science_outlined,
-      'mikrobiyoloji' => Icons.coronavirus_outlined,
-      'patoloji' => Icons.biotech_outlined,
-      'farmakoloji' => Icons.medication_outlined,
-      'dahiliye' => Icons.local_hospital_outlined,
-      'pediatri' => Icons.child_care,
-      'cerrahi' => Icons.content_cut,
-      'kadindogum' => Icons.pregnant_woman,
-      'kucukstajlar' => Icons.medical_services_outlined,
-      _ => Icons.menu_book_outlined,
+      'anatomi' => Icons.accessibility_new_rounded,
+      'fizyoloji' => Icons.monitor_heart_rounded,
+      'biyokimya' => Icons.science_rounded,
+      'mikrobiyoloji' => Icons.coronavirus_rounded,
+      'patoloji' => Icons.biotech_rounded,
+      'farmakoloji' => Icons.medication_rounded,
+      'dahiliye' => Icons.local_hospital_rounded,
+      'pediatri' => Icons.child_care_rounded,
+      'cerrahi' => Icons.content_cut_rounded,
+      'kadindogum' => Icons.pregnant_woman_rounded,
+      'kucukstajlar' => Icons.medical_services_rounded,
+      _ => Icons.menu_book_rounded,
     };
 
 String agoText(Topic t) {
@@ -127,49 +144,3 @@ Future<bool> confirmDialog(BuildContext context, String title, String message, {
   return r ?? false;
 }
 
-class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.text, {super.key, this.trailing});
-  final String text;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(text,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
-                    ?.copyWith(color: cs.primary, fontWeight: FontWeight.w700, letterSpacing: .3)),
-          ),
-          if (trailing != null) trailing!,
-        ],
-      ),
-    );
-  }
-}
-
-class EmptyHint extends StatelessWidget {
-  const EmptyHint({super.key, required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
-      child: Column(
-        children: [
-          Icon(icon, size: 48, color: c),
-          const SizedBox(height: 12),
-          Text(text, textAlign: TextAlign.center, style: TextStyle(color: c)),
-        ],
-      ),
-    );
-  }
-}

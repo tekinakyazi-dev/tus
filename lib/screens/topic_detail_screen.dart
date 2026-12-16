@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 
 import '../models.dart';
 import '../store.dart';
+import '../theme.dart';
+import '../ui.dart';
 import '../widgets.dart';
 
 class TopicDetailScreen extends StatelessWidget {
@@ -16,27 +18,27 @@ class TopicDetailScreen extends StatelessWidget {
     final s = context.watch<AppStore>();
     final t = s.topic(topicId);
     if (t == null) {
-      return Scaffold(appBar: AppBar(), body: const EmptyHint(icon: Icons.search_off, text: 'Konu bulunamadı.'));
+      return Scaffold(
+        appBar: AppBar(),
+        body: const EmptyState(icon: Icons.search_off_rounded, title: 'Konu bulunamadı'),
+      );
     }
+    final tt = Theme.of(context).textTheme;
     final sub = s.subject(t.subjectId);
+    final color = subjectColor(t.subjectId);
     final photos = t.entries.where((e) => e.isPhoto).toList();
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(t.title, overflow: TextOverflow.ellipsis),
-            if (sub != null) Text(sub.name, style: Theme.of(context).textTheme.labelMedium),
-          ],
-        ),
         actions: [
           IconButton(
             tooltip: 'Yıldızla',
-            icon: Icon(t.starred ? Icons.star : Icons.star_border, color: t.starred ? Colors.amber : null),
+            icon: Icon(t.starred ? Icons.star_rounded : Icons.star_outline_rounded,
+                color: t.starred ? AppColors.amber : null, size: 26),
             onPressed: () => s.toggleStar(t),
           ),
           PopupMenuButton<String>(
+            icon: const Icon(Icons.more_horiz_rounded),
             onSelected: (v) async {
               if (v == 'rename') {
                 final name = await askText(context, title: 'Konu adı', initial: t.title);
@@ -55,24 +57,28 @@ class TopicDetailScreen extends StatelessWidget {
               PopupMenuItem(value: 'delete', child: Text('Konuyu sil')),
             ],
           ),
+          const SizedBox(width: 4),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addSheet(context, t),
-        icon: const Icon(Icons.add_a_photo_outlined),
+        icon: const Icon(Icons.add_photo_alternate_rounded),
         label: const Text('Ekle'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
         children: [
-          _ReviewPanel(topic: t),
-          const SizedBox(height: 8),
-          if (t.entries.isEmpty)
-            const EmptyHint(
-              icon: Icons.photo_library_outlined,
-              text: 'Ezberleyemediğin tabloların, şemaların fotoğrafını\nya da kısa notlarını buraya ekle.\n'
-                  'Hepsi tek yerde dursun.',
+          if (sub != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PillTag(sub.name, color: color, icon: subjectIcon(sub.id)),
             ),
+          const SizedBox(height: 10),
+          Text(t.title, style: tt.headlineMedium),
+          const SizedBox(height: 18),
+          _ReviewPanel(topic: t),
+          SectionTitle('Notlar ve fotoğraflar', trailingText: t.entries.isEmpty ? null : '${t.entries.length}'),
+          if (t.entries.isEmpty) _EmptyNotes(onPick: (camera) => _pick(context, t, camera: camera)),
           for (final e in t.entries)
             e.isPhoto
                 ? _PhotoCard(
@@ -89,42 +95,54 @@ class TopicDetailScreen extends StatelessWidget {
   void _addSheet(BuildContext context, Topic t) {
     showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Fotoğraf çek'),
-              subtitle: const Text('Kitaptaki tabloyu hemen çek'),
-              onTap: () {
-                Navigator.pop(c);
-                _pick(context, t, camera: true);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Galeriden seç'),
-              subtitle: const Text('Birden fazla fotoğraf seçebilirsin'),
-              onTap: () {
-                Navigator.pop(c);
-                _pick(context, t, camera: false);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_note),
-              title: const Text('Not yaz'),
-              onTap: () async {
-                Navigator.pop(c);
-                final store = context.read<AppStore>();
-                final text = await Navigator.of(context).push<String>(
-                  MaterialPageRoute(builder: (_) => const NoteEditor(title: 'Yeni not')),
-                );
-                if (text != null && text.isNotEmpty) store.addText(t, text);
-              },
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Konuya ekle', style: Theme.of(c).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  _AddOption(
+                    icon: Icons.photo_camera_rounded,
+                    label: 'Fotoğraf\nçek',
+                    color: AppColors.primary,
+                    onTap: () {
+                      Navigator.pop(c);
+                      _pick(context, t, camera: true);
+                    },
+                  ),
+                  const SizedBox(width: 12),
+                  _AddOption(
+                    icon: Icons.photo_library_rounded,
+                    label: 'Galeriden\nseç',
+                    color: AppColors.green,
+                    onTap: () {
+                      Navigator.pop(c);
+                      _pick(context, t, camera: false);
+                    },
+                  ),
+                  const SizedBox(width: 12),
+                  _AddOption(
+                    icon: Icons.edit_note_rounded,
+                    label: 'Not\nyaz',
+                    color: AppColors.amber,
+                    onTap: () async {
+                      Navigator.pop(c);
+                      final store = context.read<AppStore>();
+                      final text = await Navigator.of(context).push<String>(
+                        MaterialPageRoute(builder: (_) => const NoteEditor(title: 'Yeni not')),
+                      );
+                      if (text != null && text.isNotEmpty) store.addText(t, text);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -152,6 +170,77 @@ class TopicDetailScreen extends StatelessWidget {
   }
 }
 
+}
+
+class _AddOption extends StatelessWidget {
+  const _AddOption({required this.icon, required this.label, required this.color, required this.onTap});
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        onTap: onTap,
+        child: Column(
+          children: [
+            IconBadge(icon, color: color, size: 50),
+            const SizedBox(height: 10),
+            Text(label, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyNotes extends StatelessWidget {
+  const _EmptyNotes({required this.onPick});
+  final void Function(bool camera) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      child: Column(
+        children: [
+          const IconBadge(Icons.collections_rounded, color: AppColors.primary, size: 60),
+          const SizedBox(height: 14),
+          Text('Ezberleyemediklerini buraya koy', style: tt.titleMedium, textAlign: TextAlign.center),
+          const SizedBox(height: 6),
+          Text('Kitaptaki tabloların, şemaların fotoğrafını çek ya da kısa notlar yaz. Hepsi tek yerde dursun.',
+              style: tt.bodySmall?.copyWith(height: 1.5), textAlign: TextAlign.center),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => onPick(true),
+                  icon: const Icon(Icons.photo_camera_rounded, size: 20),
+                  label: const Text('Çek'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 54)),
+                  onPressed: () => onPick(false),
+                  icon: const Icon(Icons.photo_library_rounded, size: 20),
+                  label: const Text('Galeri'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ReviewPanel extends StatelessWidget {
   const _ReviewPanel({required this.topic});
   final Topic topic;
@@ -159,63 +248,112 @@ class _ReviewPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.read<AppStore>();
+    final p = context.pal;
+    final tt = Theme.of(context).textTheme;
     final t = topic;
     final fmt = DateFormat('d MMM');
     final last = t.lastReviewed;
     final next = t.nextDue;
+    final done = t.reviewedToday;
 
-    Widget stat(String label, String value) => Expanded(
+    Widget stat(String label, String value, {Color? color}) => Expanded(
           child: Column(
             children: [
-              Text(value, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
+              Text(value, style: tt.titleMedium?.copyWith(color: color)),
+              const SizedBox(height: 2),
+              Text(label, style: tt.bodySmall),
             ],
           ),
         );
+    Widget divider() => Container(width: 1, height: 34, color: p.border);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AppCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              stat('Son tekrar', last == null ? '—' : fmt.format(last)),
+              divider(),
+              stat('Tekrar', '${t.reviewCount}×'),
+              divider(),
+              stat('Sıradaki', next == null ? '—' : (t.isDue ? 'Bugün' : fmt.format(next)),
+                  color: t.isDue ? AppColors.orange : null),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text('Bu konuda nasılsın?', style: tt.labelMedium),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (var lv = 1; lv <= 3; lv++) ...[
+                if (lv > 1) const SizedBox(width: 8),
+                Expanded(
+                  child: _LevelPill(
+                    level: lv,
+                    selected: t.level == lv,
+                    onTap: () => s.setLevel(t, t.level == lv ? 0 : lv),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            style: done
+                ? FilledButton.styleFrom(
+                    disabledBackgroundColor: AppColors.green.withAlpha(p.isDark ? 50 : 30),
+                    disabledForegroundColor: AppColors.green,
+                  )
+                : null,
+            onPressed: done
+                ? null
+                : () {
+                    if (!s.markReviewed(t)) return;
+                    final n = t.nextDue;
+                    snack(
+                      context,
+                      n == null ? 'Tekrar kaydedildi' : 'Kaydedildi · sıradaki ${DateFormat('d MMMM EEEE').format(n)}',
+                      action: SnackBarAction(label: 'Geri al', onPressed: () => s.undoReview(t)),
+                    );
+                  },
+            icon: Icon(done ? Icons.check_circle_rounded : Icons.check_rounded),
+            label: Text(done ? 'Bugün tekrar edildi' : 'Tekrar ettim'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LevelPill extends StatelessWidget {
+  const _LevelPill({required this.level, required this.selected, required this.onTap});
+  final int level;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final c = levelColors[level];
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        decoration: BoxDecoration(
+          color: selected ? c.withAlpha(p.isDark ? 50 : 28) : p.surface2,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? c : Colors.transparent, width: 1.5),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Row(
-              children: [
-                stat('Son tekrar', last == null ? '—' : fmt.format(last)),
-                stat('Tekrar', '${t.reviewCount}×'),
-                stat('Sıradaki', next == null ? '—' : (t.isDue ? 'Bugün' : fmt.format(next))),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text('Bu konuda kendini nasıl hissediyorsun?', style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 6),
-            SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 1, label: Text('Zayıf')),
-                ButtonSegment(value: 2, label: Text('Orta')),
-                ButtonSegment(value: 3, label: Text('İyi')),
-              ],
-              selected: t.level == 0 ? <int>{} : {t.level},
-              emptySelectionAllowed: true,
-              showSelectedIcon: false,
-              onSelectionChanged: (v) => s.setLevel(t, v.isEmpty ? 0 : v.first),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: t.reviewedToday
-                  ? null
-                  : () {
-                      if (!s.markReviewed(t)) return;
-                      final n = t.nextDue;
-                      snack(
-                        context,
-                        n == null ? 'Tekrar kaydedildi' : 'Tekrar kaydedildi. Sıradaki: ${DateFormat('d MMMM EEEE').format(n)}',
-                        action: SnackBarAction(label: 'Geri al', onPressed: () => s.undoReview(t)),
-                      );
-                    },
-              icon: Icon(t.reviewedToday ? Icons.check_circle : Icons.check_circle_outline),
-              label: Text(t.reviewedToday ? 'Bugün tekrar edildi' : 'Tekrar ettim'),
-            ),
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+            const SizedBox(width: 7),
+            Text(levelLabels[level],
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: selected ? c : p.muted)),
           ],
         ),
       ),
@@ -232,28 +370,30 @@ class _PhotoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.read<AppStore>();
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: () => _entryMenu(context, topic, entry),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Image.file(
-              s.imageFile(entry),
-              fit: BoxFit.fitWidth,
-              cacheWidth: 1200,
-              errorBuilder: (_, __, ___) => const SizedBox(
-                height: 120,
-                child: Center(child: Icon(Icons.broken_image_outlined, size: 40)),
-              ),
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.zero,
+      radius: 20,
+      onTap: onTap,
+      onLongPress: () => _entryMenu(context, topic, entry),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Image.file(
+            s.imageFile(entry),
+            fit: BoxFit.fitWidth,
+            cacheWidth: 1200,
+            errorBuilder: (_, __, ___) => SizedBox(
+              height: 140,
+              child: Center(child: Icon(Icons.broken_image_outlined, size: 40, color: context.pal.muted)),
             ),
-            if (entry.text.isNotEmpty)
-              Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 12), child: Text(entry.text)),
-          ],
-        ),
+          ),
+          if (entry.text.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              child: Text(entry.text, style: Theme.of(context).textTheme.bodyMedium),
+            ),
+        ],
       ),
     );
   }
@@ -266,25 +406,24 @@ class _NoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      color: cs.secondaryContainer.withAlpha(120),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _editNote(context, entry),
-        onLongPress: () => _entryMenu(context, topic, entry),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.sticky_note_2_outlined, size: 20, color: cs.secondary),
-              const SizedBox(width: 10),
-              Expanded(child: Text(entry.text, style: const TextStyle(height: 1.4))),
-            ],
+    final p = context.pal;
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      color: p.note,
+      radius: 20,
+      padding: const EdgeInsets.all(16),
+      onTap: () => _editNote(context, entry),
+      onLongPress: () => _entryMenu(context, topic, entry),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(Icons.sticky_note_2_rounded, size: 18, color: AppColors.amber),
           ),
-        ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(entry.text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.55))),
+        ],
       ),
     );
   }
@@ -303,7 +442,6 @@ void _entryMenu(BuildContext context, Topic t, Entry e) {
   final idx = t.entries.indexOf(e);
   showModalBottomSheet<void>(
     context: context,
-    showDragHandle: true,
     builder: (c) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -314,7 +452,8 @@ void _entryMenu(BuildContext context, Topic t, Entry e) {
             onTap: () async {
               Navigator.pop(c);
               if (e.isPhoto) {
-                final v = await askText(context, title: 'Açıklama', initial: e.text, hint: 'Örn. Lizozomal depo hastalıkları tablosu');
+                final v = await askText(context,
+                    title: 'Açıklama', initial: e.text, hint: 'Örn. Lizozomal depo hastalıkları tablosu');
                 if (v != null) s.updateEntryText(e, v);
               } else {
                 await _editNote(context, e);
@@ -323,7 +462,7 @@ void _entryMenu(BuildContext context, Topic t, Entry e) {
           ),
           if (idx > 0)
             ListTile(
-              leading: const Icon(Icons.arrow_upward),
+              leading: const Icon(Icons.arrow_upward_rounded),
               title: const Text('Yukarı taşı'),
               onTap: () {
                 Navigator.pop(c);
@@ -332,7 +471,7 @@ void _entryMenu(BuildContext context, Topic t, Entry e) {
             ),
           if (idx < t.entries.length - 1)
             ListTile(
-              leading: const Icon(Icons.arrow_downward),
+              leading: const Icon(Icons.arrow_downward_rounded),
               title: const Text('Aşağı taşı'),
               onTap: () {
                 Navigator.pop(c);
@@ -340,15 +479,16 @@ void _entryMenu(BuildContext context, Topic t, Entry e) {
               },
             ),
           ListTile(
-            leading: const Icon(Icons.delete_outline),
-            title: const Text('Sil'),
+            leading: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
+            title: const Text('Sil', style: TextStyle(color: AppColors.red)),
             onTap: () async {
               Navigator.pop(c);
-              final ok = await confirmDialog(context, e.isPhoto ? 'Fotoğraf silinsin mi?' : 'Not silinsin mi?',
-                  'Bu işlem geri alınamaz.');
+              final ok = await confirmDialog(
+                  context, e.isPhoto ? 'Fotoğraf silinsin mi?' : 'Not silinsin mi?', 'Bu işlem geri alınamaz.');
               if (ok) s.deleteEntry(t, e);
             },
           ),
+          const SizedBox(height: 8),
         ],
       ),
     ),
@@ -380,7 +520,14 @@ class _NoteEditorState extends State<NoteEditor> {
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, _c.text.trim()), child: const Text('Kaydet')),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+              onPressed: () => Navigator.pop(context, _c.text.trim()),
+              child: const Text('Kaydet'),
+            ),
+          ),
         ],
       ),
       body: Padding(
@@ -393,9 +540,13 @@ class _NoteEditorState extends State<NoteEditor> {
           textAlignVertical: TextAlignVertical.top,
           keyboardType: TextInputType.multiline,
           textCapitalization: TextCapitalization.sentences,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.6),
           decoration: const InputDecoration(
             hintText: 'Kodlamalar, akılda kalıcı cümleler, tablo özetleri…',
             border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
           ),
         ),
       ),
@@ -437,7 +588,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
     final t = s.topic(widget.topicId);
     final photos = t?.entries.where((e) => e.isPhoto).toList() ?? <Entry>[];
     if (photos.isEmpty) {
-      return Scaffold(appBar: AppBar(), body: const EmptyHint(icon: Icons.image_not_supported_outlined, text: 'Fotoğraf yok'));
+      return Scaffold(appBar: AppBar(), body: const EmptyState(icon: Icons.image_not_supported_outlined, title: 'Fotoğraf yok'));
     }
     final index = _index >= photos.length ? photos.length - 1 : _index;
     final caption = photos[index].text;

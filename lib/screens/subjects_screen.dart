@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
 import '../store.dart';
+import '../theme.dart';
+import '../ui.dart';
 import '../widgets.dart';
 import 'review_screen.dart';
 import 'search_screen.dart';
@@ -15,62 +18,41 @@ class SubjectsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppStore>();
-    final due = s.dueTopics().length;
-    final stale = s.staleTopics().length;
-    final exam = s.daysToExam;
+    final now = DateTime.now();
+    final h = now.hour;
+    final greet = h < 5
+        ? 'İyi geceler'
+        : h < 12
+            ? 'Günaydın'
+            : h < 18
+                ? 'İyi çalışmalar'
+                : 'İyi akşamlar';
+    final temel = s.subjects.where((x) => x.group == 'temel').toList();
+    final klinik = s.subjects.where((x) => x.group == 'klinik').toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('TUS Defterim'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            tooltip: 'Konu ve notlarda ara',
-            onPressed: () => push(context, const SearchScreen()),
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: 'Ayarlar',
-            onPressed: () => push(context, const SettingsScreen()),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: [
-          if (exam != null) _ExamBanner(days: exam),
-          _ReviewCard(due: due, stale: stale, staleDays: s.settings.staleDays),
-          const SectionHeader('TEMEL BİLİMLER'),
-          for (final sub in s.subjects.where((x) => x.group == 'temel')) _SubjectTile(subject: sub),
-          const SectionHeader('KLİNİK BİLİMLER'),
-          for (final sub in s.subjects.where((x) => x.group == 'klinik')) _SubjectTile(subject: sub),
-        ],
-      ),
-    );
-  }
-}
-
-class _ExamBanner extends StatelessWidget {
-  const _ExamBanner({required this.days});
-  final int days;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Card(
-      color: cs.tertiaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
           children: [
-            Icon(Icons.flag_outlined, color: cs.onTertiaryContainer),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                days == 0 ? 'Sınav bugün, başarılar! 🍀' : "TUS'a $days gün kaldı",
-                style: TextStyle(color: cs.onTertiaryContainer, fontWeight: FontWeight.w600, fontSize: 16),
-              ),
+            PageHeader(
+              subtitle: DateFormat('d MMMM, EEEE').format(now),
+              title: greet,
+              actions: [
+                RoundIconButton(Icons.search_rounded,
+                    tooltip: 'Ara', onTap: () => push(context, const SearchScreen())),
+                RoundIconButton(Icons.tune_rounded,
+                    tooltip: 'Ayarlar', onTap: () => push(context, const SettingsScreen())),
+              ],
             ),
+            const _HeroCard(),
+            const SizedBox(height: 12),
+            const _ReviewBanner(),
+            SectionTitle('Temel Bilimler', trailingText: '${temel.length} ders'),
+            _SubjectGrid(subjects: temel),
+            SectionTitle('Klinik Bilimler', trailingText: '${klinik.length} ders'),
+            _SubjectGrid(subjects: klinik),
           ],
         ),
       ),
@@ -78,116 +60,193 @@ class _ExamBanner extends StatelessWidget {
   }
 }
 
-class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.due, required this.stale, required this.staleDays});
-  final int due, stale, staleDays;
+class _HeroCard extends StatelessWidget {
+  const _HeroCard();
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Card(
-      color: cs.primaryContainer,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => push(context, const ReviewScreen()),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
+    final s = context.watch<AppStore>();
+    final exam = s.daysToExam;
+    final today = s.secondsOn(DateTime.now());
+    final goal = s.settings.dailyGoalMin * 60;
+    final pct = clamp01(today / goal);
+
+    Widget pill(IconData icon, String text) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(color: Colors.white.withAlpha(40), borderRadius: BorderRadius.circular(99)),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: cs.primary,
-                foregroundColor: cs.onPrimary,
-                child: Text('$due', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      due == 0 ? 'Bugün tekrar edilecek konu yok' : 'Bugün tekrar zamanı gelen konu',
-                      style: TextStyle(color: cs.onPrimaryContainer, fontWeight: FontWeight.w600, fontSize: 16),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      stale == 0 ? 'Unutulmaya yüz tutan konu yok 👏' : '$stale konuya $staleDays+ gündür bakılmadı',
-                      style: TextStyle(color: cs.onPrimaryContainer.withAlpha(200)),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, color: cs.onPrimaryContainer),
+              Icon(icon, size: 15, color: Colors.white),
+              const SizedBox(width: 5),
+              Text(text, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
             ],
           ),
-        ),
+        );
+
+    return AppCard(
+      radius: 28,
+      padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
+      gradient: const LinearGradient(
+        colors: AppColors.heroGradient,
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      onTap: exam == null ? () => push(context, const SettingsScreen()) : null,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  exam == null ? 'Sınav tarihini ekle' : "TUS'a kalan",
+                  style: TextStyle(color: Colors.white.withAlpha(200), fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  exam == null ? 'Geri sayımı başlat' : (exam == 0 ? 'Bugün!' : '$exam gün'),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: exam == null ? 22 : 36,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    pill(Icons.local_fire_department_rounded, '${s.streak} gün seri'),
+                    pill(Icons.schedule_rounded, today == 0 ? 'Bugün 0 dk' : 'Bugün ${fmtDur(today)}'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          ProgressRing(
+            value: pct,
+            size: 96,
+            stroke: 10,
+            color: Colors.white,
+            track: Colors.white.withAlpha(50),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('%${(pct * 100).round()}',
+                    style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('hedef', style: TextStyle(color: Colors.white.withAlpha(190), fontSize: 11.5, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _SubjectTile extends StatelessWidget {
-  const _SubjectTile({required this.subject});
+class _ReviewBanner extends StatelessWidget {
+  const _ReviewBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppStore>();
+    final tt = Theme.of(context).textTheme;
+    final due = s.dueTopics();
+    final stale = s.staleTopics();
+    final sub = due.isNotEmpty
+        ? due.take(3).map((t) => t.title).join(', ')
+        : stale.isNotEmpty
+            ? '${stale.length} konuya ${s.settings.staleDays}+ gündür bakılmadı'
+            : 'Not ekledikçe konular burada sırayla karşına çıkar';
+
+    return AppCard(
+      onTap: () => push(context, const ReviewScreen()),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          const IconBadge(Icons.replay_rounded, color: AppColors.orange, size: 48),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(due.isEmpty ? 'Bugün tekrar yok' : '${due.length} konu tekrar bekliyor', style: tt.titleMedium),
+                const SizedBox(height: 2),
+                Text(sub, style: tt.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: context.pal.muted),
+        ],
+      ),
+    );
+  }
+}
+
+class _SubjectGrid extends StatelessWidget {
+  const _SubjectGrid({required this.subjects});
+  final List<Subject> subjects;
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        mainAxisExtent: 152,
+      ),
+      itemCount: subjects.length,
+      itemBuilder: (_, i) => _SubjectCard(subject: subjects[i]),
+    );
+  }
+}
+
+class _SubjectCard extends StatelessWidget {
+  const _SubjectCard({required this.subject});
   final Subject subject;
 
   @override
   Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
     final total = subject.topics.length;
     final reviewed = subject.topics.where((t) => t.reviewCount > 0).length;
     final photos = subject.topics.fold<int>(0, (a, t) => a + t.photoCount);
     final dueN = subject.topics.where((t) => t.isDue).length;
-    final color = Color(subject.color);
-    final small = Theme.of(context).textTheme.bodySmall;
+    final color = subjectColor(subject.id);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => push(context, TopicsScreen(subjectId: subject.id)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
-          child: Column(
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      onTap: () => push(context, TopicsScreen(subjectId: subject.id)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: color.withAlpha(36),
-                    foregroundColor: color,
-                    child: Icon(subjectIcon(subject.id)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(subject.name, style: Theme.of(context).textTheme.titleMedium),
-                        Text('$reviewed/$total konu tekrar edildi · $photos foto', style: small),
-                      ],
-                    ),
-                  ),
-                  if (dueN > 0)
-                    Chip(
-                      avatar: const Icon(Icons.replay, size: 16),
-                      label: Text('$dueN'),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                    ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: total == 0 ? 0 : reviewed / total,
-                  minHeight: 6,
-                  color: color,
-                  backgroundColor: color.withAlpha(30),
-                ),
-              ),
+              IconBadge(subjectIcon(subject.id), color: color, size: 42),
+              const Spacer(),
+              if (dueN > 0) PillTag('$dueN', color: AppColors.orange, icon: Icons.replay_rounded),
             ],
           ),
-        ),
+          const Spacer(),
+          Text(subject.name, style: tt.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 2),
+          Text(
+            '$reviewed/$total konu${photos > 0 ? ' · $photos foto' : ''}',
+            style: tt.bodySmall,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 10),
+          SoftBar(value: total == 0 ? 0 : reviewed / total, color: color),
+        ],
       ),
     );
   }

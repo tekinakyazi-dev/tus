@@ -11,6 +11,8 @@ import 'screens/subjects_screen.dart';
 import 'screens/timer_screen.dart';
 import 'screens/topic_detail_screen.dart';
 import 'store.dart';
+import 'theme.dart';
+import 'ui.dart';
 
 final navKey = GlobalKey<NavigatorState>();
 
@@ -44,7 +46,6 @@ class TusApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mode = context.select<AppStore, int>((s) => s.settings.themeMode);
-    const seed = Color(0xFF0F766E);
     return MaterialApp(
       title: 'TUS Defterim',
       debugShowCheckedModeBanner: false,
@@ -57,22 +58,23 @@ class TusApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       themeMode: const [ThemeMode.system, ThemeMode.light, ThemeMode.dark][mode],
-      theme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.light),
-      darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark),
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
       home: const HomeShell(),
     );
   }
 }
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, this.initialTab = 0});
+  final int initialTab;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
-  int _tab = 0;
+  late int _tab = widget.initialTab;
 
   @override
   void initState() {
@@ -101,38 +103,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final running = context.select<AppStore, bool>((s) => s.timer.running);
     final dueCount = context.select<AppStore, int>((s) => s.dueTopics().length);
     return Scaffold(
+      extendBody: true,
       body: IndexedStack(
         index: _tab,
         children: const [SubjectsScreen(), PlanScreen(), TimerScreen(), StatsScreen()],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: dueCount > 0,
-              label: Text('$dueCount'),
-              child: const Icon(Icons.menu_book_outlined),
-            ),
-            selectedIcon: const Icon(Icons.menu_book),
-            label: 'Dersler',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.event_note_outlined),
-            selectedIcon: Icon(Icons.event_note),
-            label: 'Plan',
-          ),
-          NavigationDestination(
-            icon: Badge(isLabelVisible: running, smallSize: 8, child: const Icon(Icons.timer_outlined)),
-            selectedIcon: const Icon(Icons.timer),
-            label: 'Kronometre',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.insights_outlined),
-            selectedIcon: Icon(Icons.insights),
-            label: 'İstatistik',
-          ),
+      bottomNavigationBar: FloatingNavBar(
+        index: _tab,
+        onTap: (i) => setState(() => _tab = i),
+        items: [
+          NavItem(Icons.auto_stories_outlined, Icons.auto_stories_rounded, 'Dersler', badge: dueCount),
+          const NavItem(Icons.event_note_outlined, Icons.event_note_rounded, 'Plan'),
+          NavItem(Icons.timer_outlined, Icons.timer_rounded, 'Odak', dot: running),
+          const NavItem(Icons.insights_outlined, Icons.insights_rounded, 'İstatistik'),
         ],
       ),
     );

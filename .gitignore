@@ -16,3 +16,5 @@ macos/
 windows/
 web/
 pubspec.lock
+screenshots/goldens/
+screenshots/failures/

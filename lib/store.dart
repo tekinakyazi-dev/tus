@@ -28,8 +28,8 @@ class AppStore extends ChangeNotifier {
   Future<void> _saving = Future.value();
 
   // ---------------------------------------------------------------- yükleme
-  Future<void> load() async {
-    final docs = await getApplicationDocumentsDirectory();
+  Future<void> load({Directory? dir, bool ticker = true}) async {
+    final docs = dir ?? await getApplicationDocumentsDirectory();
     imagesDir = Directory('${docs.path}/tus_images');
     await imagesDir.create(recursive: true);
     _file = File('${docs.path}/tus_data.json');
@@ -49,7 +49,7 @@ class AppStore extends ChangeNotifier {
       _seed();
       await _save();
     }
-    _ticker = Timer.periodic(const Duration(seconds: 1), _onTick);
+    if (ticker) _ticker = Timer.periodic(const Duration(seconds: 1), _onTick);
   }
 
   @override
