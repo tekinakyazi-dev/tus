@@ -135,6 +135,9 @@ Future<void> _shoot(WidgetTester t, String name, Widget home,
   if (images.isNotEmpty) {
     var done = 0;
     await t.runAsync(() async {
+      // Sahte saat bölgesinde başlayan yüklemeler bitmez: önbelleği boşalt, gerçek zamanda yükle
+      imageCache.clear();
+      imageCache.clearLiveImages();
       await Future.any([
         Future.wait([
           for (final el in images) precacheImage((el.widget as Image).image, el).then((_) => done++),
@@ -144,7 +147,10 @@ Future<void> _shoot(WidgetTester t, String name, Widget home,
     });
     // ignore: avoid_print
     print('$name: ${images.length} görsel, $done yüklendi');
-    await t.pump();
+    // Ağacı yeniden kur ki Image'lar önbellekteki hazır görselleri alsın
+    await t.pumpWidget(KeyedSubtree(key: UniqueKey(), child: _app(home, mode, signedIn ? demo : guest)));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.pump(const Duration(milliseconds: 300));
   }
   await t.pump(const Duration(milliseconds: 300));
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
