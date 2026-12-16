@@ -23,6 +23,9 @@ if kts.exists():
     if "isCoreLibraryDesugaringEnabled" not in s:
         s = re.sub(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", s, count=1)
         s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+    if "checkReleaseBuilds" not in s:
+        # Android lint aracı derlemede çöküyor (araç hatası); yayın derlemesinde kapat
+        s = re.sub(r"(\nandroid\s*\{)", r"\1\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }", s, count=1)
     kts.write_text(s)
 elif groovy.exists():
     s = groovy.read_text()
@@ -30,6 +33,8 @@ elif groovy.exists():
     if "coreLibraryDesugaringEnabled" not in s:
         s = re.sub(r"compileOptions\s*\{", "compileOptions {\n        coreLibraryDesugaringEnabled true", s, count=1)
         s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+    if "checkReleaseBuilds" not in s:
+        s = re.sub(r"(\nandroid\s*\{)", r"\1\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }", s, count=1)
     groovy.write_text(s)
 else:
     raise SystemExit("android/app/build.gradle(.kts) bulunamadı")
