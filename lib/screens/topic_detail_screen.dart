@@ -170,8 +170,6 @@ class TopicDetailScreen extends StatelessWidget {
   }
 }
 
-}
-
 class _AddOption extends StatelessWidget {
   const _AddOption({required this.icon, required this.label, required this.color, required this.onTap});
   final IconData icon;
