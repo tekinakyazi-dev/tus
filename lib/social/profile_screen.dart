@@ -119,6 +119,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   bool _loadingMore = false;
   String? _error;
   bool _busy = false;
+  bool _blocked = false;
 
   SocialService get _svc => context.read<SocialService>();
   bool get _isMe => widget.userId == _svc.uid;
@@ -138,6 +139,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       if (_isMe) _svc.syncStudy(context.read<AppStore>());
       final p = await _svc.profile(widget.userId);
       final st = await _svc.followState(widget.userId);
+      final blocked = _isMe ? false : await _svc.isBlockedByMe(widget.userId);
       final cv = await _svc.canView(widget.userId);
       final posts = cv ? await _svc.feed('user', userId: widget.userId) : <Post>[];
       int? week;
@@ -150,6 +152,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       if (!mounted) return;
       setState(() {
         _profile = p;
+        _blocked = blocked;
         _state = st;
         _canView = cv;
         _posts = posts;
@@ -207,6 +210,45 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       if (mounted) snack(context, socialError(e));
     }
     if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _menu() async {
+    final name = _profile?.username ?? '';
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(_blocked ? Icons.lock_open_rounded : Icons.block_rounded, color: AppColors.red),
+              title: Text(_blocked ? 'Engeli kaldır' : '@$name kullanıcısını engelle',
+                  style: const TextStyle(color: AppColors.red)),
+              subtitle: Text(_blocked
+                  ? 'Birbirinizi yeniden bulabilirsiniz'
+                  : 'Birbirinizin paylaşım ve yorumlarını görmezsiniz, takipler silinir'),
+              onTap: () => Navigator.pop(c, 'block'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (v != 'block' || !mounted) return;
+    try {
+      if (_blocked) {
+        await _svc.unblock(widget.userId);
+      } else {
+        final ok = await confirmDialog(context, '@$name engellensin mi?',
+            'Karşılıklı takipler silinir. O kişi seni bulamaz, paylaşım ve yorumlarını göremezsin. Bildirim gönderilmez.',
+            ok: 'Engelle');
+        if (!ok) return;
+        await _svc.block(widget.userId);
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) snack(context, socialError(e));
+    }
   }
 
   @override
@@ -274,11 +316,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   ),
                 ],
               )
+            else if (_blocked)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52), foregroundColor: AppColors.red),
+                  onPressed: _menu,
+                  child: const Text('Engellendi · engeli kaldır'),
+                ),
+              )
             else
               _FollowButton(state: _state, busy: _busy, onTap: _followTap),
             if (_isMe) ...[const SizedBox(height: 12), const _StatsLink()],
             const SizedBox(height: 18),
-            if (!_canView)
+            if (_blocked)
+              const EmptyState(icon: Icons.block_rounded, color: AppColors.red, title: 'Bu kullanıcıyı engelledin')
+            else if (!_canView)
               AppCard(
                 padding: const EdgeInsets.fromLTRB(20, 26, 20, 26),
                 child: Column(
@@ -313,7 +366,15 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
     final content = RefreshIndicator(onRefresh: _load, child: body);
     if (widget.asTab) return Scaffold(body: SafeArea(bottom: false, child: content));
-    return Scaffold(appBar: AppBar(title: Text(p?.username ?? '')), body: content);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(p?.username ?? ''),
+        actions: [
+          if (!_isMe && p != null) IconButton(icon: const Icon(Icons.more_horiz_rounded), onPressed: _menu),
+        ],
+      ),
+      body: content,
+    );
   }
 }
 

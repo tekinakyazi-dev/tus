@@ -257,6 +257,34 @@ class SocialService extends ChangeNotifier {
     return rows.map((r) => Profile.fromJson(r['profiles'] as Map<String, dynamic>)).toList();
   }
 
+  // ------------------------------------------------------------ engelleme
+  Future<bool> isBlockedByMe(String other) async {
+    final r = await _db.from('blocks').select('blocked_id').eq('blocker_id', uid!).eq('blocked_id', other).maybeSingle();
+    return r != null;
+  }
+
+  Future<void> block(String other) async {
+    try {
+      await _db.from('blocks').insert({'blocked_id': other});
+    } on PostgrestException catch (e) {
+      if (e.code != '23505') rethrow;
+    }
+    await refreshMe();
+  }
+
+  Future<void> unblock(String other) async {
+    await _db.from('blocks').delete().eq('blocker_id', uid!).eq('blocked_id', other);
+  }
+
+  Future<List<Profile>> blockedUsers() async {
+    final rows = await _db
+        .from('blocks')
+        .select('profiles!blocks_blocked_id_fkey(*)')
+        .eq('blocker_id', uid!)
+        .order('created_at', ascending: false);
+    return rows.map((r) => Profile.fromJson(r['profiles'] as Map<String, dynamic>)).toList();
+  }
+
   Future<bool> canView(String owner) async {
     final r = await _db.rpc('can_view', params: {'owner': owner});
     return r == true;

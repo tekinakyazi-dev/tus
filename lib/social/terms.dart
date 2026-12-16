@@ -43,7 +43,8 @@ const termsSections = <TermsSection>[
   TermsSection(
     '5. Davranış kuralları',
     'Hakaret, taciz, nefret söylemi, başkasının kişisel verilerini ya da hasta bilgisi içeren görüntüleri '
-        'paylaşmak, reklam ve spam yapmak yasaktır. Hasta mahremiyetine dikkat et: hasta adı, yüzü, dosya '
+        'paylaşmak, reklam ve spam yapmak yasaktır. Rahatsız olduğun bir kullanıcıyı profilinden ya da paylaşımından '
+        'engelleyebilirsin; engellediğin kişi seni bulamaz ve içeriklerinizi birbiriniz göremezsiniz. Hasta mahremiyetine dikkat et: hasta adı, yüzü, dosya '
         'numarası gibi bilgiler içeren fotoğraf paylaşma.',
   ),
   TermsSection(

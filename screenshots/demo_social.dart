@@ -90,6 +90,9 @@ class DemoSocial extends SocialService {
   Future<bool> canView(String owner) async => owner != 'ahmet';
 
   @override
+  Future<bool> isBlockedByMe(String other) async => false;
+
+  @override
   Future<int> weeklySeconds(String userId) async => 41 * 3600 + 20 * 60;
 
   @override

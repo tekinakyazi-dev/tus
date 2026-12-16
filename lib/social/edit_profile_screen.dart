@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'social_service.dart';
+import 'blocked_screen.dart';
 import 'social_widgets.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -175,6 +176,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             padding: EdgeInsets.zero,
             child: Column(
               children: [
+                ListTile(
+                  leading: const IconBadge(Icons.block_rounded, color: AppColors.violet, size: 36),
+                  title: const Text('Engellenen hesaplar'),
+                  trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+                  onTap: () => push(context, const BlockedScreen()),
+                ),
+                Divider(indent: 64, color: p.border),
                 ListTile(
                   leading: const IconBadge(Icons.logout_rounded, color: AppColors.amber, size: 36),
                   title: const Text('Çıkış yap'),

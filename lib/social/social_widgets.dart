@@ -228,6 +228,25 @@ class _PostCardState extends State<PostCard> {
               ),
             if (!mine)
               ListTile(
+                leading: const Icon(Icons.block_rounded, color: AppColors.red),
+                title: Text('@${p.username} kullanıcısını engelle', style: const TextStyle(color: AppColors.red)),
+                onTap: () async {
+                  Navigator.pop(c);
+                  final ok = await confirmDialog(context, '@${p.username} engellensin mi?',
+                      'Karşılıklı takipler silinir; birbirinizin paylaşım ve yorumlarını görmezsiniz.',
+                      ok: 'Engelle');
+                  if (!ok) return;
+                  try {
+                    await svc.block(p.userId);
+                    widget.onDeleted?.call();
+                    if (mounted) snack(context, '@${p.username} engellendi');
+                  } catch (e) {
+                    if (mounted) snack(context, socialError(e));
+                  }
+                },
+              ),
+            if (!mine)
+              ListTile(
                 leading: const Icon(Icons.flag_outlined, color: AppColors.red),
                 title: const Text('Bildir', style: TextStyle(color: AppColors.red)),
                 subtitle: const Text('Telif ihlali, uygunsuz içerik ya da spam'),
