@@ -128,14 +128,23 @@ Future<void> _shoot(WidgetTester t, String name, Widget home,
   await t.pump(const Duration(milliseconds: 300));
   await t.pump(const Duration(milliseconds: 300));
   // Fotoğrafların gerçekten yüklenmesini bekle
-  final images = find.byType(Image).evaluate().where((el) => (el.widget as Image).image is FileImage).toList();
+  final images = find.byType(Image).evaluate().where((el) {
+    final img = (el.widget as Image).image;
+    return img is FileImage || img is ResizeImage;
+  }).toList();
   if (images.isNotEmpty) {
+    var done = 0;
     await t.runAsync(() async {
       await Future.any([
-        Future.wait([for (final el in images) precacheImage((el.widget as Image).image, el)]),
-        Future<void>.delayed(const Duration(seconds: 5)),
+        Future.wait([
+          for (final el in images) precacheImage((el.widget as Image).image, el).then((_) => done++),
+        ]),
+        Future<void>.delayed(const Duration(seconds: 20)),
       ]);
     });
+    // ignore: avoid_print
+    print('$name: ${images.length} görsel, $done yüklendi');
+    await t.pump();
   }
   await t.pump(const Duration(milliseconds: 300));
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));

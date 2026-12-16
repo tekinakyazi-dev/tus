@@ -1,0 +1,29 @@
+name: Sadece ekran görüntüleri
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Ekran görüntüleri
+        timeout-minutes: 15
+        run: flutter test screenshots --update-goldens --timeout 90s -r expanded
+      - name: Dala koy
+        run: |
+          rm -rf /tmp/shots && cp -r screenshots/goldens /tmp/shots
+          cd /tmp/shots
+          git init -q -b ekran-goruntuleri
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Ekran görüntüleri ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ekran-goruntuleri
