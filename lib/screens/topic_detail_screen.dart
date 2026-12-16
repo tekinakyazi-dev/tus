@@ -8,6 +8,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import '../social/compose_screen.dart';
 
 class TopicDetailScreen extends StatelessWidget {
   const TopicDetailScreen({super.key, required this.topicId});
@@ -31,6 +32,11 @@ class TopicDetailScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          IconButton(
+            tooltip: 'Paylaş',
+            icon: const Icon(Icons.ios_share_rounded),
+            onPressed: () => push(context, ComposeScreen(topic: t)),
+          ),
           IconButton(
             tooltip: 'Yıldızla',
             icon: Icon(t.starred ? Icons.star_rounded : Icons.star_outline_rounded,

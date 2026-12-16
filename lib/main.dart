@@ -5,8 +5,10 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import 'notifications.dart';
+import 'social/feed_screen.dart';
+import 'social/profile_screen.dart';
+import 'social/social_service.dart';
 import 'screens/plan_screen.dart';
-import 'screens/stats_screen.dart';
 import 'screens/subjects_screen.dart';
 import 'screens/timer_screen.dart';
 import 'screens/topic_detail_screen.dart';
@@ -33,7 +35,22 @@ Future<void> main() async {
   Notif.scheduleReviews(store);
   final launchPayload = await Notif.launchPayload();
 
-  runApp(ChangeNotifierProvider.value(value: store, child: const TusApp()));
+  final social = SocialService();
+  try {
+    await SocialService.initialize();
+    await social.start();
+  } catch (e) {
+    debugPrint('Sosyal özellikler başlatılamadı: $e');
+  }
+  social.syncStudy(store);
+
+  runApp(MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: store),
+      ChangeNotifierProvider.value(value: social),
+    ],
+    child: const TusApp(),
+  ));
 
   if (launchPayload != null) {
     WidgetsBinding.instance.addPostFrameCallback((_) => openTopic(launchPayload));
@@ -95,6 +112,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       final s = context.read<AppStore>();
       s.refresh();
       Notif.scheduleReviews(s);
+      final social = context.read<SocialService>();
+      social.refreshCounts();
+      social.syncStudy(s);
     }
   }
 
@@ -102,20 +122,23 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final running = context.select<AppStore, bool>((s) => s.timer.running);
     final dueCount = context.select<AppStore, int>((s) => s.dueTopics().length);
+    final social = context.watch<SocialService>();
+    final socialBadge = social.unread;
     return Scaffold(
       extendBody: true,
       body: IndexedStack(
         index: _tab,
-        children: const [SubjectsScreen(), PlanScreen(), TimerScreen(), StatsScreen()],
+        children: const [SubjectsScreen(), FeedScreen(), PlanScreen(), TimerScreen(), ProfileTab()],
       ),
       bottomNavigationBar: FloatingNavBar(
         index: _tab,
         onTap: (i) => setState(() => _tab = i),
         items: [
           NavItem(Icons.auto_stories_outlined, Icons.auto_stories_rounded, 'Dersler', badge: dueCount),
+          NavItem(Icons.dynamic_feed_outlined, Icons.dynamic_feed_rounded, 'Akış', badge: socialBadge),
           const NavItem(Icons.event_note_outlined, Icons.event_note_rounded, 'Plan'),
           NavItem(Icons.timer_outlined, Icons.timer_rounded, 'Odak', dot: running),
-          const NavItem(Icons.insights_outlined, Icons.insights_rounded, 'İstatistik'),
+          const NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
         ],
       ),
     );

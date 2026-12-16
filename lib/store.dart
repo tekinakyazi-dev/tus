@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -224,6 +225,27 @@ class AppStore extends ChangeNotifier {
       t.entries.add(Entry(id: newId(), type: 'photo', image: name));
     }
     _commit(reschedule: true);
+  }
+
+  /// Paylaşımdan gelen fotoğrafı deftere ekler.
+  Future<void> addPhotoBytes(Topic t, Uint8List bytes, {String ext = '.jpg', String caption = ''}) async {
+    final name = '${newId()}$ext';
+    await File('${imagesDir.path}/$name').writeAsBytes(bytes, flush: true);
+    t.entries.add(Entry(id: newId(), type: 'photo', image: name, text: caption));
+    _commit(reschedule: true);
+  }
+
+  /// Dersteki aynı adlı konuyu bulur, yoksa oluşturur.
+  Topic findOrCreateTopic(String subjectId, String title) {
+    final sub = subject(subjectId) ?? subjects.last;
+    final want = title.trim().toLowerCase();
+    for (final t in sub.topics) {
+      if (t.title.trim().toLowerCase() == want) return t;
+    }
+    final t = Topic(id: newId(), subjectId: sub.id, title: title.trim().isEmpty ? 'Kaydedilenler' : title.trim());
+    sub.topics.add(t);
+    _commit();
+    return t;
   }
 
   void deleteEntry(Topic t, Entry e) {

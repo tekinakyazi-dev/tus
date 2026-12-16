@@ -10,7 +10,8 @@ import '../widgets.dart';
 import 'topic_detail_screen.dart';
 
 class StatsScreen extends StatelessWidget {
-  const StatsScreen({super.key});
+  const StatsScreen({super.key, this.standalone = false});
+  final bool standalone;
 
   @override
   Widget build(BuildContext context) {
@@ -33,10 +34,11 @@ class StatsScreen extends StatelessWidget {
     final weak = s.allTopics.where((t) => t.level == 1).toList();
 
     return Scaffold(
+      appBar: standalone ? AppBar() : null,
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+          padding: EdgeInsets.fromLTRB(20, standalone ? 0 : 8, 20, standalone ? 40 : 120),
           children: [
             PageHeader(subtitle: 'Son 7 günde ${fmtDur(weekTotal)}', title: 'İstatistik'),
             GridView.count(
