@@ -18,16 +18,19 @@ kts = root / "android/app/build.gradle.kts"
 groovy = root / "android/app/build.gradle"
 if kts.exists():
     s = kts.read_text()
+    # flutter_local_notifications ve androidx.core yeni sürümleri SDK 37 ister
+    s = re.sub(r"compileSdk\s*=\s*flutter\.compileSdkVersion", "compileSdk = 37", s)
     if "isCoreLibraryDesugaringEnabled" not in s:
         s = re.sub(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", s, count=1)
         s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
-        kts.write_text(s)
+    kts.write_text(s)
 elif groovy.exists():
     s = groovy.read_text()
+    s = re.sub(r"compileSdk(Version)?\s*=?\s*flutter\.compileSdkVersion", "compileSdk 37", s)
     if "coreLibraryDesugaringEnabled" not in s:
         s = re.sub(r"compileOptions\s*\{", "compileOptions {\n        coreLibraryDesugaringEnabled true", s, count=1)
         s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
-        groovy.write_text(s)
+    groovy.write_text(s)
 else:
     raise SystemExit("android/app/build.gradle(.kts) bulunamadı")
 
