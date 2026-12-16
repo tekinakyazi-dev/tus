@@ -223,11 +223,8 @@ class _FacultyList extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [
-                        Expanded(child: Text(rows[i].faculty, style: tt.titleSmall, overflow: TextOverflow.ellipsis)),
-                        Text('ort. ${fmtDur(rows[i].avgSeconds)}', style: tt.titleSmall),
-                      ]),
-                      Text('${rows[i].members} aktif üye', style: tt.bodySmall),
+                      Text(rows[i].faculty, style: tt.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      Text('Üye başına ${fmtDur(rows[i].avgSeconds)} · ${rows[i].members} aktif üye', style: tt.bodySmall),
                       const SizedBox(height: 6),
                       SoftBar(value: rows[i].avgSeconds / top, color: i < 3 ? _medals[i] : AppColors.primary),
                     ],
