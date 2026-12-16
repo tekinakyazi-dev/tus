@@ -151,6 +151,7 @@ class _NotifTile extends StatelessWidget {
       'like' => (Icons.favorite_rounded, AppColors.red),
       'comment' => (Icons.mode_comment_rounded, AppColors.primary),
       'follow_accepted' => (Icons.how_to_reg_rounded, AppColors.green),
+      'save' => (Icons.bookmark_added_rounded, AppColors.amber),
       _ => (Icons.person_add_alt_1_rounded, AppColors.violet),
     };
     return AppCard(

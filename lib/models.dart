@@ -285,3 +285,71 @@ class TimerData {
         subjectId: j['subjectId'] as String?,
       );
 }
+
+/// Kullanıcının kendi notundan hazırladığı soru-cevap kartı.
+class Flashcard {
+  final String id;
+  final String topicId;
+  String front;
+  String back;
+  String? imageEntryId; // cevap olarak gösterilecek fotoğraf
+  int box; // 0 yeni, arttıkça aralık uzar
+  DateTime? due;
+  int reviews;
+  final DateTime createdAt;
+
+  Flashcard({
+    required this.id,
+    required this.topicId,
+    required this.front,
+    this.back = '',
+    this.imageEntryId,
+    this.box = 0,
+    this.due,
+    this.reviews = 0,
+    DateTime? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now();
+
+  static const intervals = [0, 1, 3, 7, 14, 30, 60];
+
+  bool get isDue => due == null || !dateOnly(due!).isAfter(dateOnly(DateTime.now()));
+
+  /// 0: bilemedim, 1: zor, 2: bildim
+  void rate(int result) {
+    final last = intervals.length - 1;
+    if (result == 0) {
+      box = 0;
+    } else if (result == 2) {
+      box = _clampInt(box + 1, 1, last);
+    } else {
+      box = _clampInt(box, 1, last);
+    }
+    final today = dateOnly(DateTime.now());
+    due = result == 0 ? today : today.add(Duration(days: result == 1 ? (intervals[box] / 2).ceil() : intervals[box]));
+    reviews++;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'topicId': topicId,
+        'front': front,
+        'back': back,
+        'imageEntryId': imageEntryId,
+        'box': box,
+        'due': due?.toIso8601String(),
+        'reviews': reviews,
+        'createdAt': createdAt.toIso8601String(),
+      };
+
+  factory Flashcard.fromJson(Map<String, dynamic> j) => Flashcard(
+        id: j['id'] as String,
+        topicId: j['topicId'] as String,
+        front: j['front'] as String,
+        back: (j['back'] as String?) ?? '',
+        imageEntryId: j['imageEntryId'] as String?,
+        box: (j['box'] as int?) ?? 0,
+        due: j['due'] == null ? null : DateTime.parse(j['due'] as String),
+        reviews: (j['reviews'] as int?) ?? 0,
+        createdAt: j['createdAt'] == null ? null : DateTime.parse(j['createdAt'] as String),
+      );
+}

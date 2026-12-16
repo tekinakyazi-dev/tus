@@ -39,6 +39,18 @@ elif groovy.exists():
 else:
     raise SystemExit("android/app/build.gradle(.kts) bulunamadı")
 
+# 2b) Android ana ekran widget'ı
+w = root / "tool/android_widget"
+main = root / "android/app/src/main"
+kt = main / "kotlin/com/tusdefterim/tus_defterim"
+kt.mkdir(parents=True, exist_ok=True)
+shutil.copy(w / "TusWidgetProvider.kt", kt / "TusWidgetProvider.kt")
+for sub, name in [("layout", "tus_widget.xml"), ("drawable", "tus_widget_bg.xml"), ("xml", "tus_widget_info.xml")]:
+    (main / "res" / sub).mkdir(parents=True, exist_ok=True)
+    shutil.copy(w / name, main / "res" / sub / name)
+(main / "res/values").mkdir(parents=True, exist_ok=True)
+shutil.copy(w / "strings.xml", main / "res/values/tus_widget_strings.xml")
+
 # 3) iOS izin metinleri
 plist = root / "ios/Runner/Info.plist"
 if plist.exists():

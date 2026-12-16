@@ -189,6 +189,9 @@ class _PostCardState extends State<PostCard> {
         await store.addPhotoBytes(t, bytes,
             ext: path.endsWith('.png') ? '.png' : '.jpg', caption: p.body.isEmpty ? credit : '');
       }
+      svc.recordSave(p.id);
+      p.saveCount++;
+      if (mounted) setState(() {});
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text('"${t.title}" konusuna eklendi')));
@@ -488,7 +491,7 @@ class _PostCardState extends State<PostCard> {
                 _ActionBtn(
                   icon: Icons.bookmark_add_outlined,
                   color: pal.text,
-                  label: 'Defterime',
+                  label: p.saveCount > 0 ? 'Defterime · ${p.saveCount}' : 'Defterime',
                   onTap: _saveToNotebook,
                 ),
               ],

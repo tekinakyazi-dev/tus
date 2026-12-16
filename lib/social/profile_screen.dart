@@ -14,6 +14,8 @@ import 'notifications_screen.dart';
 import 'social_models.dart';
 import 'social_service.dart';
 import 'social_widgets.dart';
+import 'share_card.dart';
+import '../badge_widgets.dart';
 import 'terms_screen.dart';
 
 /// Alt menüdeki "Profil" sekmesi.
@@ -292,6 +294,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               profile: p,
               weekSec: _weekSec,
               canView: _canView,
+              badgeIds: _isMe
+                  ? {...p.serverBadges, ...context.watch<AppStore>().earnedBadges.keys}.toList()
+                  : p.allBadges,
             ),
             const SizedBox(height: 16),
             if (_isMe)
@@ -327,7 +332,31 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               )
             else
               _FollowButton(state: _state, busy: _busy, onTap: _followTap),
-            if (_isMe) ...[const SizedBox(height: 12), const _StatsLink()],
+            if (_isMe) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                      onPressed: () => shareInvite(context),
+                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                      label: const Text('Davet et'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => openShareCard(context),
+                      icon: const Icon(Icons.ios_share_rounded, size: 18),
+                      label: const Text('Haftamı paylaş'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const _StatsLink(),
+            ],
             const SizedBox(height: 18),
             if (_blocked)
               const EmptyState(icon: Icons.block_rounded, color: AppColors.red, title: 'Bu kullanıcıyı engelledin')
@@ -379,10 +408,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.profile, required this.weekSec, required this.canView});
+  const _Header({required this.profile, required this.weekSec, required this.canView, this.badgeIds = const []});
   final Profile profile;
   final int? weekSec;
   final bool canView;
+  final List<String> badgeIds;
 
   @override
   Widget build(BuildContext context) {
@@ -441,13 +471,23 @@ class _Header extends StatelessWidget {
           ],
         ),
         if (p.school.isNotEmpty) Text(p.school, style: tt.labelMedium),
+        if (p.faculty != null && p.faculty!.isNotEmpty && p.faculty != p.school)
+          Text(p.faculty!, style: tt.labelMedium),
         if (p.bio.isNotEmpty)
           Padding(padding: const EdgeInsets.only(top: 6), child: Text(p.bio, style: tt.bodyMedium)),
-        if (weekSec != null && weekSec! > 0)
+        if ((weekSec != null && weekSec! > 0) || p.streak > 0)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: PillTag('Bu hafta ${fmtDur(weekSec!)} çalıştı', color: AppColors.green, icon: Icons.schedule_rounded),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              if (weekSec != null && weekSec! > 0)
+                PillTag('Bu hafta ${fmtDur(weekSec!)} çalıştı', color: AppColors.green, icon: Icons.schedule_rounded),
+              if (p.streak > 0) PillTag('${p.streak} gün seri', color: AppColors.orange, icon: Icons.local_fire_department_rounded),
+            ]),
           ),
+        if (badgeIds.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          BadgeStrip(ids: badgeIds),
+        ],
       ],
     );
   }

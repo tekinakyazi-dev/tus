@@ -73,11 +73,17 @@ class SocialService extends ChangeNotifier {
     required String password,
     required String username,
     required String fullName,
+    String invite = '',
   }) async {
     final r = await _db.auth.signUp(
       email: email.trim(),
       password: password,
-      data: {'username': username.toLowerCase(), 'full_name': fullName.trim(), 'terms_version': kTermsVersion},
+      data: {
+        'username': username.toLowerCase(),
+        'full_name': fullName.trim(),
+        'terms_version': kTermsVersion,
+        if (invite.trim().isNotEmpty) 'invite': invite.trim().toLowerCase().replaceAll('@', ''),
+      },
     );
     if (r.session != null) {
       await refreshMe();
@@ -436,12 +442,64 @@ class SocialService extends ChangeNotifier {
       final sec = store.secondsOn(d);
       if (sec > 0) rows.add({'day': dayKey(d), 'seconds': sec > 86400 ? 86400 : sec});
     }
-    if (rows.isEmpty) return;
     try {
-      await _db.from('study_days').upsert(rows, onConflict: 'user_id,day');
+      if (rows.isNotEmpty) await _db.from('study_days').upsert(rows, onConflict: 'user_id,day');
+      final badges = store.earnedBadges.keys.toList()..sort();
+      await _db.from('profiles').update({'badges': badges, 'streak': store.streak}).eq('id', uid!);
     } catch (e) {
       debugPrint('Çalışma süresi gönderilemedi: $e');
     }
+  }
+
+  // ------------------------------------------------------------ birlikte çalışma
+  String? _studyingKey;
+  DateTime? _lastBeat;
+
+  /// Kronometre çalışırken arkadaşlara "şu an odakta" görünür (60 sn'de bir).
+  Future<void> studyHeartbeat({required bool running, String? subject, DateTime? since}) async {
+    if (uid == null) return;
+    final key = running ? '$subject|${since?.millisecondsSinceEpoch}' : null;
+    final now = DateTime.now();
+    if (key == _studyingKey && (key == null || (_lastBeat != null && now.difference(_lastBeat!).inSeconds < 60))) return;
+    _studyingKey = key;
+    _lastBeat = now;
+    try {
+      await _db.from('profiles').update(running
+          ? {
+              'studying_subject': subject,
+              'studying_since': (since ?? now).toUtc().toIso8601String(),
+              'studying_seen': now.toUtc().toIso8601String(),
+            }
+          : {'studying_subject': null, 'studying_since': null, 'studying_seen': null}).eq('id', uid!);
+    } catch (_) {}
+  }
+
+  Future<List<LivePerson>> studyingNow() async {
+    final rows = await _db.rpc('studying_now');
+    return (rows as List).map((e) => LivePerson.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  // ------------------------------------------------------------ fakülte ligi
+  Future<List<LeaderRow>> facultyLeaderboard() async {
+    final rows = await _db.rpc('faculty_leaderboard');
+    return (rows as List).map((e) => LeaderRow.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<List<FacultyRow>> facultyRanking() async {
+    final rows = await _db.rpc('faculty_ranking');
+    return (rows as List).map((e) => FacultyRow.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<List<String>> faculties() async {
+    final rows = await _db.rpc('faculties');
+    return (rows as List).map((e) => (e as Map<String, dynamic>)['faculty'] as String).toList();
+  }
+
+  /// "Defterime ekle" sayısını artırır (Öne çıkanlar için).
+  Future<void> recordSave(String postId) async {
+    try {
+      await _db.from('saves').insert({'post_id': postId});
+    } catch (_) {}
   }
 
   Future<List<LeaderRow>> leaderboard() async {

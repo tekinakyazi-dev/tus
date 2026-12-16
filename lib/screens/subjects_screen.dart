@@ -156,7 +156,10 @@ class _ReviewBanner extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final due = s.dueTopics();
     final stale = s.staleTopics();
-    final sub = due.isNotEmpty
+    final cardsDue = s.dueCards().length;
+    final sub = cardsDue > 0 && due.isEmpty
+        ? '$cardsDue bilgi kartı seni bekliyor'
+        : due.isNotEmpty
         ? due.take(3).map((t) => t.title).join(', ')
         : stale.isNotEmpty
             ? '${stale.length} konuya ${s.settings.staleDays}+ gündür bakılmadı'
@@ -173,7 +176,12 @@ class _ReviewBanner extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(due.isEmpty ? 'Bugün tekrar yok' : '${due.length} konu tekrar bekliyor', style: tt.titleMedium),
+                Text(
+                  due.isEmpty && cardsDue == 0
+                      ? 'Bugün tekrar yok'
+                      : [if (due.isNotEmpty) '${due.length} konu', if (cardsDue > 0) '$cardsDue kart'].join(' · ') + ' bekliyor',
+                  style: tt.titleMedium,
+                ),
                 const SizedBox(height: 2),
                 Text(sub, style: tt.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
               ],

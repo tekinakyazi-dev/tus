@@ -22,6 +22,20 @@ class AppStore extends ChangeNotifier {
   List<Session> sessions = [];
   Settings settings = Settings();
   TimerData timer = TimerData();
+  List<Flashcard> flashcards = [];
+  int freezes = 1; // seri dondurma hakkı (en fazla 2)
+  List<String> frozenDays = [];
+  String? lastFreezeAward;
+  Set<String> extraDays = {}; // kart çalışılan günler
+  Map<String, String> earnedBadges = {}; // rozet -> kazanıldığı tarih
+  int bestStreak = 0;
+
+  /// Yeni kazanılan rozetler / kullanılan dondurma (arayüz gösterip temizler)
+  final List<String> newBadges = [];
+  bool freezeUsedNotice = false;
+
+  /// Her değişiklikten sonra çağrılır (ana ekran widget'ı için).
+  static void Function(AppStore store)? onCommit;
 
   /// Kronometre ekranı her saniye bunu dinler (tüm uygulamayı yeniden çizmemek için).
   final ValueNotifier<int> tick = ValueNotifier(0);
@@ -50,6 +64,8 @@ class AppStore extends ChangeNotifier {
       _seed();
       await _save();
     }
+    _applyFreezes();
+    _checkProgress(announce: false);
     if (ticker) _ticker = Timer.periodic(const Duration(seconds: 1), _onTick);
   }
 
@@ -78,6 +94,13 @@ class AppStore extends ChangeNotifier {
         'sessions': sessions.map((e) => e.toJson()).toList(),
         'settings': settings.toJson(),
         'timer': timer.toJson(),
+        'flashcards': flashcards.map((e) => e.toJson()).toList(),
+        'freezes': freezes,
+        'frozenDays': frozenDays,
+        'lastFreezeAward': lastFreezeAward,
+        'extraDays': extraDays.toList(),
+        'earnedBadges': earnedBadges,
+        'bestStreak': bestStreak,
       };
 
   void _fromJson(Map<String, dynamic> j) {
@@ -88,6 +111,13 @@ class AppStore extends ChangeNotifier {
     sessions = list('sessions').map(Session.fromJson).toList();
     settings = j['settings'] == null ? Settings() : Settings.fromJson(j['settings'] as Map<String, dynamic>);
     timer = j['timer'] == null ? TimerData() : TimerData.fromJson(j['timer'] as Map<String, dynamic>);
+    flashcards = list('flashcards').map(Flashcard.fromJson).toList();
+    freezes = (j['freezes'] as int?) ?? 1;
+    frozenDays = ((j['frozenDays'] as List?) ?? []).cast<String>().toList();
+    lastFreezeAward = j['lastFreezeAward'] as String?;
+    extraDays = ((j['extraDays'] as List?) ?? []).cast<String>().toSet();
+    earnedBadges = ((j['earnedBadges'] as Map?) ?? {}).map((k, v) => MapEntry(k as String, v as String));
+    bestStreak = (j['bestStreak'] as int?) ?? 0;
   }
 
   /// Kayıtlar sıraya girer; yarım yazılmış dosya oluşmasın diye önce geçici dosyaya yazılır.
@@ -106,12 +136,113 @@ class AppStore extends ChangeNotifier {
   }
 
   void _commit({bool reschedule = false}) {
+    _checkProgress();
     notifyListeners();
     _save();
     if (reschedule) Notif.scheduleReviews(this);
+    onCommit?.call(this);
   }
 
-  void refresh() => notifyListeners();
+  void refresh() {
+    if (_applyFreezes()) _save();
+    notifyListeners();
+    onCommit?.call(this);
+  }
+
+  // ---------------------------------------------------------------- seri ve rozetler
+  Set<String> _activeDays() => {
+        for (final x in sessions) dayKey(x.start),
+        for (final t in allTopics)
+          for (final r in t.reviews) dayKey(r),
+        ...extraDays,
+        ...frozenDays,
+      };
+
+  /// Dün boş geçtiyse ve önceki gün çalışıldıysa bir dondurma hakkı kullanır.
+  bool _applyFreezes() {
+    final active = _activeDays();
+    final now = DateTime.now();
+    final y = dayKey(DateTime(now.year, now.month, now.day - 1));
+    final y2 = dayKey(DateTime(now.year, now.month, now.day - 2));
+    if (!active.contains(y) && active.contains(y2) && freezes > 0) {
+      frozenDays.add(y);
+      freezes--;
+      freezeUsedNotice = true;
+      return true;
+    }
+    return false;
+  }
+
+  int get totalReviews => allTopics.fold<int>(0, (a, t) => a + t.reviewCount);
+  int get totalPhotos => allTopics.fold<int>(0, (a, t) => a + t.photoCount);
+  int get totalSeconds => sessions.fold<int>(0, (a, x) => a + x.seconds);
+  int get totalCardReviews => flashcards.fold<int>(0, (a, c) => a + c.reviews);
+
+  void _checkProgress({bool announce = true}) {
+    final st = streak;
+    if (st > bestStreak) bestStreak = st;
+    final today = dayKey(DateTime.now());
+    // Her 7 günlük seride bir dondurma hakkı (en fazla 2)
+    if (st > 0 && st % 7 == 0 && lastFreezeAward != today && freezes < 2) {
+      freezes++;
+      lastFreezeAward = today;
+    }
+    final conds = <String, bool>{
+      'seri7': bestStreak >= 7,
+      'seri30': bestStreak >= 30,
+      'seri100': bestStreak >= 100,
+      'tekrar100': totalReviews >= 100,
+      'tekrar500': totalReviews >= 500,
+      'tumdersler': subjects.isNotEmpty && subjects.every((s) => s.topics.any((t) => t.reviewCount > 0)),
+      'saat100': totalSeconds >= 100 * 3600,
+      'saat500': totalSeconds >= 500 * 3600,
+      'kart100': totalCardReviews >= 100,
+      'arsiv50': totalPhotos >= 50,
+    };
+    conds.forEach((id, ok) {
+      if (ok && !earnedBadges.containsKey(id)) {
+        earnedBadges[id] = DateTime.now().toIso8601String();
+        if (announce) newBadges.add(id);
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- bilgi kartları
+  List<Flashcard> cardsFor(String topicId) => flashcards.where((c) => c.topicId == topicId).toList();
+
+  List<Flashcard> dueCards() => flashcards.where((c) => c.isDue).toList();
+
+  void addCard(Flashcard c) {
+    flashcards.add(c);
+    _commit();
+  }
+
+  void updateCard(Flashcard c, {required String front, required String back}) {
+    c.front = front;
+    c.back = back;
+    _commit();
+  }
+
+  void deleteCard(Flashcard c) {
+    flashcards.remove(c);
+    _commit();
+  }
+
+  void rateCard(Flashcard c, int result) {
+    c.rate(result);
+    extraDays.add(dayKey(DateTime.now()));
+    _commit();
+  }
+
+  Entry? entryById(String? id) {
+    if (id == null) return null;
+    for (final t in allTopics) {
+      for (final e in t.entries) {
+        if (e.id == id) return e;
+      }
+    }
+    return null;
+  }
 
   // ---------------------------------------------------------------- sorgular
   Iterable<Topic> get allTopics => subjects.expand((s) => s.topics);
@@ -176,6 +307,7 @@ class AppStore extends ChangeNotifier {
       if (p.topicId == t.id) p.topicId = null;
     }
     subject(t.subjectId)?.topics.remove(t);
+    flashcards.removeWhere((c) => c.topicId == t.id);
     _commit(reschedule: true);
   }
 
@@ -255,6 +387,9 @@ class AppStore extends ChangeNotifier {
 
   void deleteEntry(Topic t, Entry e) {
     _deleteImage(e);
+    for (final c in flashcards) {
+      if (c.imageEntryId == e.id) c.imageEntryId = null;
+    }
     t.entries.remove(e);
     _commit();
   }
@@ -466,11 +601,7 @@ class AppStore extends ChangeNotifier {
 
   /// Arka arkaya çalışılan (süre kaydı ya da tekrar yapılan) gün sayısı.
   int get streak {
-    final active = <String>{
-      for (final x in sessions) dayKey(x.start),
-      for (final t in allTopics)
-        for (final r in t.reviews) dayKey(r),
-    };
+    final active = _activeDays();
     if (_counting && timerElapsed > 0) active.add(dayKey(DateTime.now()));
     var d = dateOnly(DateTime.now());
     if (!active.contains(dayKey(d))) d = d.subtract(const Duration(days: 1));

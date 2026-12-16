@@ -4,6 +4,10 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import 'dart:async';
+
+import 'badge_widgets.dart';
+import 'home_widget_sync.dart';
 import 'notifications.dart';
 import 'social/feed_screen.dart';
 import 'social/profile_screen.dart';
@@ -32,6 +36,8 @@ Future<void> main() async {
 
   final store = AppStore();
   await store.load();
+  AppStore.onCommit = HomeWidgetSync.schedule;
+  HomeWidgetSync.update(store);
   Notif.scheduleReviews(store);
   final launchPayload = await Notif.launchPayload();
 
@@ -92,17 +98,53 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late int _tab = widget.initialTab;
+  Timer? _beat;
+  bool? _wasRunning;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _beat = Timer.periodic(const Duration(seconds: 60), (_) => _heartbeat(force: true));
   }
 
   @override
   void dispose() {
+    _beat?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  /// Kronometre durumunu arkadaşlara ve ana ekran widget'ına bildirir.
+  void _heartbeat({bool force = false}) {
+    if (!mounted) return;
+    final s = context.read<AppStore>();
+    final t = s.timer;
+    final running = t.running && (!t.pomodoro || t.phase == 'work');
+    if (!force && running == _wasRunning) return;
+    _wasRunning = running;
+    final since = DateTime.now().subtract(Duration(seconds: s.timerElapsed));
+    context.read<SocialService>().studyHeartbeat(
+          running: running,
+          subject: s.subject(t.subjectId)?.name ?? 'Genel',
+          since: since,
+        );
+    if (force) HomeWidgetSync.update(s);
+  }
+
+  void _announce() {
+    final s = context.read<AppStore>();
+    if (s.newBadges.isNotEmpty) {
+      final ids = [...s.newBadges];
+      s.newBadges.clear();
+      celebrateBadges(context, ids);
+    }
+    if (s.freezeUsedNotice) {
+      s.freezeUsedNotice = false;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Dün çalışamadın ama serin bozulmadı: bir dondurma hakkı kullanıldı.'),
+      ));
+    }
   }
 
   @override
@@ -124,6 +166,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final dueCount = context.select<AppStore, int>((s) => s.dueTopics().length);
     final social = context.watch<SocialService>();
     final socialBadge = social.unread;
+    final pending = context.select<AppStore, int>((s) => s.newBadges.length + (s.freezeUsedNotice ? 1 : 0));
+    if (pending > 0) WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
+    if (running != _wasRunning) WidgetsBinding.instance.addPostFrameCallback((_) => _heartbeat());
     return Scaffold(
       extendBody: true,
       body: IndexedStack(

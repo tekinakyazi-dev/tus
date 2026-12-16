@@ -8,6 +8,9 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'topic_detail_screen.dart';
+import '../badge_widgets.dart';
+import '../social/share_card.dart';
+import '../social/social_service.dart';
 
 class StatsScreen extends StatelessWidget {
   const StatsScreen({super.key, this.standalone = false});
@@ -40,7 +43,14 @@ class StatsScreen extends StatelessWidget {
         child: ListView(
           padding: EdgeInsets.fromLTRB(20, standalone ? 0 : 8, 20, standalone ? 40 : 120),
           children: [
-            PageHeader(subtitle: 'Son 7 günde ${fmtDur(weekTotal)}', title: 'İstatistik'),
+            PageHeader(
+              subtitle: 'Son 7 günde ${fmtDur(weekTotal)}',
+              title: 'İstatistik',
+              actions: [
+                RoundIconButton(Icons.ios_share_rounded,
+                    tooltip: 'Haftamı paylaş', onTap: () => push(context, const ShareCardScreen())),
+              ],
+            ),
             GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
@@ -137,6 +147,7 @@ class StatsScreen extends StatelessWidget {
                 ),
               ),
             ],
+            BadgesSection(serverBadges: context.watch<SocialService>().me?.serverBadges ?? const []),
             if (weak.isEmpty) const SizedBox(height: 4),
             Padding(
               padding: const EdgeInsets.only(top: 16),

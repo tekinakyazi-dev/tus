@@ -6,6 +6,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'cards_screen.dart';
 import 'topic_detail_screen.dart';
 
 /// "Bugün tekrar zamanı gelenler" ve "uzun süredir bakılmayanlar".
@@ -24,6 +25,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final s = context.watch<AppStore>();
     final due = s.dueTopics();
     final stale = s.staleTopics();
+    final cards = s.dueCards();
     final list = _tab == 0 ? due : stale;
 
     return Scaffold(
@@ -34,14 +36,46 @@ class _ReviewScreenState extends State<ReviewScreen> {
           const PageHeader(subtitle: 'Aralıklı tekrar', title: 'Tekrar'),
           PillToggle<int>(
             options: [
-              (0, 'Zamanı gelen · ${due.length}', null),
+              (0, 'Konular · ${due.length}', null),
+              (2, 'Kartlar · ${cards.length}', null),
               (1, 'Uzun süredir · ${stale.length}', null),
             ],
             value: _tab,
             onChanged: (v) => setState(() => _tab = v),
           ),
           const SizedBox(height: 14),
-          if (list.isEmpty)
+          if (_tab == 2) ...[
+            if (cards.isEmpty)
+              const EmptyState(
+                icon: Icons.style_outlined,
+                color: AppColors.pink,
+                title: 'Bugün çalışılacak kart yok',
+                text: 'Konu sayfalarında kendi soru-cevap kartlarını oluşturabilirsin.',
+              )
+            else
+              AppCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(children: [
+                      const IconBadge(Icons.style_rounded, color: AppColors.pink, size: 48),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text('${cards.length} kartın tekrar zamanı geldi',
+                            style: Theme.of(context).textTheme.titleMedium),
+                      ),
+                    ]),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () => push(context, CardStudyScreen(cards: cards, title: 'Bugünün kartları')),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: const Text('Kartlarla çalış'),
+                    ),
+                  ],
+                ),
+              ),
+          ] else if (list.isEmpty)
             EmptyState(
               icon: Icons.task_alt_rounded,
               color: AppColors.green,
@@ -50,7 +84,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   ? 'Not ya da fotoğraf eklediğin konular, tekrar zamanı gelince burada sırayla çıkar.'
                   : '${s.settings.staleDays} günden uzun süredir bakmadığın konu yok.',
             ),
-          for (final t in list) _ReviewTile(topic: t),
+          if (_tab != 2)
+            for (final t in list) _ReviewTile(topic: t),
         ],
       ),
     );

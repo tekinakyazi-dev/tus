@@ -24,6 +24,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _pass = TextEditingController();
   final _user = TextEditingController();
   final _name = TextEditingController();
+  final _invite = TextEditingController();
   bool _busy = false;
   bool _showPass = false;
   bool _terms = false;
@@ -41,6 +42,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _pass.dispose();
     _user.dispose();
     _name.dispose();
+    _invite.dispose();
     _debounce?.cancel();
     super.dispose();
   }
@@ -92,7 +94,8 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() => _busy = true);
     try {
       if (_signUp) {
-        final logged = await svc.signUp(email: email, password: pass, username: _user.text, fullName: _name.text);
+        final logged = await svc.signUp(
+            email: email, password: pass, username: _user.text, fullName: _name.text, invite: _invite.text);
         if (!mounted) return;
         if (!logged) {
           await showDialog<void>(
@@ -188,6 +191,15 @@ class _AuthScreenState extends State<AuthScreen> {
               controller: _name,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(hintText: 'Ad soyad (isteğe bağlı)', prefixIcon: Icon(Icons.badge_outlined)),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _invite,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                hintText: 'Davet kodu (arkadaşının kullanıcı adı, isteğe bağlı)',
+                prefixIcon: Icon(Icons.card_giftcard_rounded),
+              ),
             ),
             const SizedBox(height: 12),
           ],

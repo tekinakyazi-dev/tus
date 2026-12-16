@@ -22,6 +22,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final _name = TextEditingController(text: _svc.me?.fullName ?? '');
   late final _bio = TextEditingController(text: _svc.me?.bio ?? '');
   late final _school = TextEditingController(text: _svc.me?.school ?? '');
+  late final _faculty = TextEditingController(text: _svc.me?.faculty ?? '');
+  List<String> _known = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _svc.faculties().then((v) {
+      if (mounted) setState(() => _known = v);
+    }).catchError((_) {});
+  }
   late bool _private = _svc.me?.isPrivate ?? true;
   late bool _stats = _svc.me?.showStats ?? true;
   bool _busy = false;
@@ -33,6 +43,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _name.dispose();
     _bio.dispose();
     _school.dispose();
+    _faculty.dispose();
     super.dispose();
   }
 
@@ -61,6 +72,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'full_name': _name.text.trim(),
         'bio': _bio.text.trim(),
         'school': _school.text.trim(),
+        'faculty': _faculty.text.trim().replaceAll(RegExp(r'\s+'), ' ').isEmpty
+            ? null
+            : _faculty.text.trim().replaceAll(RegExp(r'\s+'), ' '),
         'is_private': _private,
         'show_stats': _stats,
       });
@@ -134,6 +148,34 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
           label('Ad soyad'),
           TextField(controller: _name, textCapitalization: TextCapitalization.words, maxLength: 60),
+          label('Fakülte (lig için)'),
+          TextField(
+            controller: _faculty,
+            maxLength: 80,
+            textCapitalization: TextCapitalization.words,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(hintText: 'Örn. Selçuk Üniversitesi Tıp Fakültesi'),
+          ),
+          Builder(builder: (context) {
+            final q = trLower(_faculty.text.trim());
+            final sug = _known.where((f) => q.isEmpty || trLower(f).contains(q)).where((f) => f != _faculty.text.trim()).take(6).toList();
+            if (sug.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final f in sug)
+                    ChoicePill(label: f, selected: false, onTap: () => setState(() => _faculty.text = f)),
+                ],
+              ),
+            );
+          }),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+            child: Text('Aynı fakülteden arkadaşlarınla aynı yazımı seç ki aynı ligde olun.', style: tt.bodySmall),
+          ),
           label('Okul / dönem'),
           TextField(
             controller: _school,
@@ -164,7 +206,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 SwitchListTile(
                   secondary: const IconBadge(Icons.schedule_rounded, color: AppColors.green, size: 36),
                   title: const Text('Çalışma süremi göster'),
-                  subtitle: const Text('Takipçilerin haftalık süreni ve sıralamadaki yerini görür'),
+                  subtitle: const Text('Takipçilerin ve fakülte liginde herkes haftalık süreni görür; çalışırken arkadaşların seni "şu an odakta" görür'),
                   value: _stats,
                   onChanged: (v) => setState(() => _stats = v),
                 ),

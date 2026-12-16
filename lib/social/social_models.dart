@@ -12,6 +12,11 @@ class Profile {
   final int following;
   final int posts;
   final int termsVersion;
+  final String? faculty;
+  final List<String> badges;
+  final List<String> serverBadges;
+  final int streak;
+  final int inviteCount;
 
   const Profile({
     required this.id,
@@ -26,7 +31,14 @@ class Profile {
     this.following = 0,
     this.posts = 0,
     this.termsVersion = 0,
+    this.faculty,
+    this.badges = const [],
+    this.serverBadges = const [],
+    this.streak = 0,
+    this.inviteCount = 0,
   });
+
+  List<String> get allBadges => {...serverBadges, ...badges}.toList();
 
   String get displayName => fullName.isEmpty ? username : fullName;
 
@@ -43,6 +55,11 @@ class Profile {
         following: (j['following_count'] as int?) ?? 0,
         posts: (j['posts_count'] as int?) ?? 0,
         termsVersion: (j['terms_version'] as int?) ?? 0,
+        faculty: j['faculty'] as String?,
+        badges: ((j['badges'] as List?) ?? []).cast<String>(),
+        serverBadges: ((j['server_badges'] as List?) ?? []).cast<String>(),
+        streak: (j['streak'] as int?) ?? 0,
+        inviteCount: (j['invite_count'] as int?) ?? 0,
       );
 }
 
@@ -64,6 +81,7 @@ class Post {
   final DateTime createdAt;
   bool liked;
   final bool hidden;
+  int saveCount;
 
   Post({
     required this.id,
@@ -80,6 +98,7 @@ class Post {
     required this.createdAt,
     required this.liked,
     this.hidden = false,
+    this.saveCount = 0,
   });
 
   String get displayName => fullName.isEmpty ? username : fullName;
@@ -99,6 +118,7 @@ class Post {
         createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
         liked: (j['liked'] as bool?) ?? false,
         hidden: (j['hidden'] as bool?) ?? false,
+        saveCount: (j['save_count'] as int?) ?? 0,
       );
 }
 
@@ -176,6 +196,7 @@ class AppNotification {
         'follow_accepted' => 'takip isteğini kabul etti',
         'like' => 'paylaşımını beğendi',
         'comment' => 'yorum yaptı: ${preview ?? ''}',
+        'save' => 'paylaşımını defterine ekledi',
         _ => '',
       };
 }
@@ -212,4 +233,49 @@ String timeAgo(DateTime t) {
   if (d.inDays < 7) return '${d.inDays} g';
   if (d.inDays < 365) return '${d.inDays ~/ 7} hf';
   return '${d.inDays ~/ 365} y';
+}
+
+/// Şu an odakta olan bir arkadaş.
+class LivePerson {
+  final String userId;
+  final String username;
+  final String fullName;
+  final String? avatarUrl;
+  final String subject;
+  final DateTime since;
+
+  const LivePerson({
+    required this.userId,
+    required this.username,
+    required this.fullName,
+    this.avatarUrl,
+    required this.subject,
+    required this.since,
+  });
+
+  String get displayName => fullName.isEmpty ? username : fullName;
+
+  factory LivePerson.fromJson(Map<String, dynamic> j) => LivePerson(
+        userId: j['user_id'] as String,
+        username: (j['username'] as String?) ?? '',
+        fullName: (j['full_name'] as String?) ?? '',
+        avatarUrl: j['avatar_url'] as String?,
+        subject: (j['subject'] as String?) ?? '',
+        since: DateTime.parse(j['since'] as String).toLocal(),
+      );
+}
+
+/// Fakülteler arası lig satırı.
+class FacultyRow {
+  final String faculty;
+  final int members;
+  final int avgSeconds;
+
+  const FacultyRow({required this.faculty, required this.members, required this.avgSeconds});
+
+  factory FacultyRow.fromJson(Map<String, dynamic> j) => FacultyRow(
+        faculty: j['faculty'] as String,
+        members: ((j['members'] as num?) ?? 0).toInt(),
+        avgSeconds: ((j['avg_seconds'] as num?) ?? 0).toInt(),
+      );
 }

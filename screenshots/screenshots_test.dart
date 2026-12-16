@@ -13,6 +13,8 @@ import 'package:provider/provider.dart';
 import 'package:tus_defterim/main.dart';
 import 'package:tus_defterim/models.dart';
 import 'package:tus_defterim/screens/review_screen.dart';
+import 'package:tus_defterim/screens/cards_screen.dart';
+import 'package:tus_defterim/social/share_card.dart';
 import 'package:tus_defterim/screens/stats_screen.dart';
 import 'package:tus_defterim/social/auth_screen.dart';
 import 'package:tus_defterim/social/compose_screen.dart';
@@ -93,6 +95,14 @@ void _seedDemo(AppStore s) {
     PlanItem(id: 'p4', date: k, title: 'Kardiyoloji video', subjectId: 'dahiliye', minutes: 90),
   ]);
   s.timer.subjectId = 'biyokimya';
+  s.earnedBadges.addAll({'seri7': now.toIso8601String(), 'tekrar100': now.toIso8601String()});
+  final vt = bio.topics[8].id;
+  s.flashcards.addAll([
+    Flashcard(id: 'f1', topicId: vt, front: 'Metilmalonik asit artar, homosistein artar. Hangi vitamin eksik?', back: 'B12 (kobalamin)\nFolat eksikliğinde metilmalonik asit normaldir.'),
+    Flashcard(id: 'f2', topicId: vt, front: 'Pellegranın 3 D\'si nedir?', back: 'Dermatit, diyare, demans (B3 / niasin eksikliği)'),
+    Flashcard(id: 'f3', topicId: vt, front: 'Transketolazın kofaktörü?', back: 'Tiamin pirofosfat (B1)'),
+    Flashcard(id: 'f4', topicId: vt, front: 'Prolil hidroksilaz hangi vitamini ister?', back: 'C vitamini (askorbat)'),
+  ]);
 }
 
 final guest = SocialService();
@@ -130,7 +140,7 @@ Future<void> _shoot(WidgetTester t, String name, Widget home,
   // Fotoğrafların gerçekten yüklenmesini bekle
   final images = find.byType(Image).evaluate().where((el) {
     final img = (el.widget as Image).image;
-    return img is FileImage || img is ResizeImage;
+    return img is FileImage || img is ResizeImage || img is AssetImage;
   }).toList();
   if (images.isNotEmpty) {
     var done = 0;
@@ -210,5 +220,9 @@ void main() {
     final post = (await demo.feed('following')).first;
     await _shoot(t, '20_yorumlar', PostDetailScreen(post: post));
   });
+  testWidgets('22 kartlar', (t) => _shoot(t, '22_kartlar', CardStudyScreen(cards: [store.flashcards.first], title: 'Vitaminler')));
+  testWidgets('23 paylasim karti', (t) => _shoot(t, '23_paylasim_karti', const ShareCardScreen(rankText: 'Selçuk Tıp liginde 2. sıradayım')));
+  testWidgets('24 fakulte ligi', (t) => _shoot(t, '24_fakulte_ligi', const LeaderboardScreen(initialTab: 1)));
+  testWidgets('25 fakulteler', (t) => _shoot(t, '25_fakulteler', const LeaderboardScreen(initialTab: 2)));
   testWidgets('21 akis koyu', (t) => _shoot(t, '21_akis_koyu', const HomeShell(initialTab: 1), mode: ThemeMode.dark));
 }

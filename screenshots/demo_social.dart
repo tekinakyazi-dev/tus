@@ -22,6 +22,9 @@ class DemoSocial extends SocialService {
     following: 96,
     posts: 24,
     termsVersion: 1,
+    faculty: 'Selçuk Üniversitesi Tıp Fakültesi',
+    serverBadges: ['kurucu', 'davetci'],
+    streak: 8,
   );
 
   static const others = <Profile>[
@@ -91,6 +94,39 @@ class DemoSocial extends SocialService {
 
   @override
   Future<bool> isBlockedByMe(String other) async => false;
+
+  @override
+  Future<void> studyHeartbeat({required bool running, String? subject, DateTime? since}) async {}
+
+  @override
+  Future<void> recordSave(String postId) async {}
+
+  @override
+  Future<List<String>> faculties() async => ['Selçuk Üniversitesi Tıp Fakültesi', 'Hacettepe Üniversitesi Tıp Fakültesi'];
+
+  @override
+  Future<List<LivePerson>> studyingNow() async => [
+        LivePerson(userId: 'elif', username: 'elif_tus', fullName: 'Elif Demir', subject: 'Farmakoloji', since: _ago(34)),
+        LivePerson(userId: 'mert', username: 'mert.dr', fullName: 'Mert Yılmaz', subject: 'Dahiliye', since: _ago(12)),
+        LivePerson(userId: 'selin', username: 'selin.md', fullName: 'Selin Aydın', subject: 'Patoloji', since: _ago(51)),
+      ];
+
+  @override
+  Future<List<LeaderRow>> facultyLeaderboard() async => const [
+        LeaderRow(userId: 'selin', username: 'selin.md', fullName: 'Selin Aydın', seconds: 52 * 3600),
+        LeaderRow(userId: 'me', username: 'zeynep.tus', fullName: 'Zeynep Kaya', seconds: 41 * 3600 + 20 * 60),
+        LeaderRow(userId: 'x1', username: 'kaan.tus', fullName: 'Kaan Er', seconds: 39 * 3600 + 10 * 60),
+        LeaderRow(userId: 'x2', username: 'ayse_dr', fullName: 'Ayşe Tan', seconds: 33 * 3600),
+        LeaderRow(userId: 'x3', username: 'emre.md', fullName: 'Emre Kılıç', seconds: 27 * 3600 + 40 * 60),
+        LeaderRow(userId: 'x4', username: 'deniz.tus', fullName: 'Deniz Ak', seconds: 18 * 3600),
+      ];
+
+  @override
+  Future<List<FacultyRow>> facultyRanking() async => const [
+        FacultyRow(faculty: 'Hacettepe Üniversitesi Tıp Fakültesi', members: 84, avgSeconds: 31 * 3600),
+        FacultyRow(faculty: 'Selçuk Üniversitesi Tıp Fakültesi', members: 57, avgSeconds: 29 * 3600 + 30 * 60),
+        FacultyRow(faculty: 'Ege Üniversitesi Tıp Fakültesi', members: 63, avgSeconds: 27 * 3600),
+      ];
 
   @override
   Future<int> weeklySeconds(String userId) async => 41 * 3600 + 20 * 60;

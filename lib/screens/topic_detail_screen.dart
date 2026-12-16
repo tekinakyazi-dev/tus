@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import '../social/compose_screen.dart';
+import 'cards_screen.dart';
 
 class TopicDetailScreen extends StatelessWidget {
   const TopicDetailScreen({super.key, required this.topicId});
@@ -83,6 +84,7 @@ class TopicDetailScreen extends StatelessWidget {
           Text(t.title, style: tt.headlineMedium),
           const SizedBox(height: 18),
           _ReviewPanel(topic: t),
+          TopicCardsSection(topic: t),
           SectionTitle('Notlar ve fotoğraflar', trailingText: t.entries.isEmpty ? null : '${t.entries.length}'),
           if (t.entries.isNotEmpty)
             Padding(
@@ -511,6 +513,16 @@ void _entryMenu(BuildContext context, Topic t, Entry e) {
               }
             },
           ),
+          if (e.isPhoto)
+            ListTile(
+              leading: const Icon(Icons.style_outlined),
+              title: const Text('Bu fotoğraftan kart yap'),
+              subtitle: const Text('Soruyu sen yaz, cevapta bu fotoğraf çıksın'),
+              onTap: () {
+                Navigator.pop(c);
+                showCardEditor(context, topicId: t.id, imageEntryId: e.id);
+              },
+            ),
           ListTile(
             leading: Icon(e.private ? Icons.lock_open_rounded : Icons.lock_rounded),
             title: Text(e.private ? 'Paylaşılabilir yap' : 'Sadece bende kalsın'),

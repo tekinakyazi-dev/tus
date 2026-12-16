@@ -10,6 +10,8 @@ import 'notifications_screen.dart';
 import 'social_models.dart';
 import 'social_service.dart';
 import 'social_widgets.dart';
+import 'share_card.dart';
+import 'profile_screen.dart';
 import 'terms_screen.dart';
 import 'user_search_screen.dart';
 
@@ -29,6 +31,7 @@ class _FeedScreenState extends State<FeedScreen> {
   bool _loadingMore = false;
   String? _error;
   String? _loadedFor;
+  List<LivePerson> _live = [];
 
   SocialService get _svc => context.read<SocialService>();
 
@@ -38,11 +41,16 @@ class _FeedScreenState extends State<FeedScreen> {
       _error = null;
     });
     try {
-      final list = await _svc.feed(_mode);
+      final list = await _svc.feed(_mode, limit: _mode == 'top' ? 30 : 15);
+      List<LivePerson> live = _live;
+      try {
+        live = await _svc.studyingNow();
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _posts[_mode] = list;
-        _more[_mode] = list.length >= 15;
+        _more[_mode] = _mode != 'top' && list.length >= 15;
+        _live = live.where((x) => x.userId != _svc.uid).toList();
         _loading = false;
       });
       _svc.refreshCounts();
@@ -179,15 +187,23 @@ class _FeedScreenState extends State<FeedScreen> {
                       ],
                     ),
                   ),
+                if (_live.isNotEmpty) _LiveStrip(people: _live),
                 PillToggle<String>(
                   options: const [
-                    ('following', 'Takip ettiklerim', Icons.people_alt_outlined),
+                    ('following', 'Takip', Icons.people_alt_outlined),
                     ('explore', 'Keşfet', Icons.explore_outlined),
+                    ('top', 'Öne çıkan', Icons.local_fire_department_outlined),
                   ],
                   value: _mode,
                   onChanged: _setMode,
                 ),
                 const SizedBox(height: 10),
+                if (_mode == 'top')
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                    child: Text('Bu hafta defterlere en çok eklenen, herkese açık paylaşımlar',
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ),
                 AppCard(
                   margin: const EdgeInsets.only(bottom: 14),
                   padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
@@ -214,17 +230,34 @@ class _FeedScreenState extends State<FeedScreen> {
                               title: 'Akışın boş',
                               text: 'Arkadaşlarını bulup takip et ya da Keşfet\'te herkese açık paylaşımlara göz at.',
                             ),
-                            FilledButton.icon(
-                              onPressed: () => push(context, const UserSearchScreen()),
-                              icon: const Icon(Icons.person_search_rounded),
-                              label: const Text('Kişi ara'),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    onPressed: () => push(context, const UserSearchScreen()),
+                                    icon: const Icon(Icons.person_search_rounded),
+                                    label: const Text('Kişi ara'),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 54)),
+                                    onPressed: () => shareInvite(context),
+                                    icon: const Icon(Icons.person_add_alt_1_rounded),
+                                    label: const Text('Davet et'),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         )
-                      : const EmptyState(
-                          icon: Icons.explore_outlined,
-                          title: 'Henüz herkese açık paylaşım yok',
-                          text: 'Herkese açık hesapların paylaşımları burada görünür.',
+                      : EmptyState(
+                          icon: _mode == 'top' ? Icons.local_fire_department_outlined : Icons.explore_outlined,
+                          title: _mode == 'top' ? 'Bu hafta öne çıkan yok' : 'Henüz herkese açık paylaşım yok',
+                          text: _mode == 'top'
+                              ? 'Defterlere eklenen ve beğenilen herkese açık paylaşımlar burada sıralanır.'
+                              : 'Herkese açık hesapların paylaşımları burada görünür.',
                         )
                 else
                   for (final post in list)
@@ -237,6 +270,68 @@ class _FeedScreenState extends State<FeedScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "Şu an odakta" arkadaşlar şeridi.
+class _LiveStrip extends StatelessWidget {
+  const _LiveStrip({required this.people});
+  final List<LivePerson> people;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final p = context.pal;
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle)),
+            const SizedBox(width: 8),
+            Text('Şu an odakta · ${people.length}', style: tt.titleSmall),
+          ]),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 86,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: people.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 14),
+              itemBuilder: (context, i) {
+                final x = people[i];
+                final mins = DateTime.now().difference(x.since).inMinutes;
+                return GestureDetector(
+                  onTap: () => push(context, UserProfileScreen(userId: x.userId)),
+                  child: SizedBox(
+                    width: 70,
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(2.5),
+                          decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.green),
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: p.surface),
+                            child: Avatar(name: x.displayName, url: x.avatarUrl, size: 42),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(x.username, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.labelMedium?.copyWith(fontSize: 11.5, color: p.text)),
+                        Text('${x.subject.isEmpty ? 'Genel' : x.subject} · $mins dk',
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodySmall?.copyWith(fontSize: 10.5)),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
