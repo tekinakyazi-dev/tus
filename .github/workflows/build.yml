@@ -37,6 +37,9 @@ jobs:
       - name: Paketleri indir
         run: flutter pub get
 
+      - name: Uygulama ikonu
+        run: dart run flutter_launcher_icons
+
       - name: Kod analizi
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 

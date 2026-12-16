@@ -20,6 +20,12 @@ import 'package:tus_defterim/screens/settings_screen.dart';
 import 'package:tus_defterim/screens/topic_detail_screen.dart';
 import 'package:tus_defterim/screens/topics_screen.dart';
 import 'package:tus_defterim/social/social_service.dart';
+import 'package:tus_defterim/social/leaderboard_screen.dart';
+import 'package:tus_defterim/social/notifications_screen.dart';
+import 'package:tus_defterim/social/post_detail_screen.dart';
+import 'package:tus_defterim/social/profile_screen.dart';
+
+import 'demo_social.dart';
 import 'package:tus_defterim/store.dart';
 import 'package:tus_defterim/theme.dart';
 
@@ -89,12 +95,13 @@ void _seedDemo(AppStore s) {
   s.timer.subjectId = 'biyokimya';
 }
 
-final social = SocialService();
+final guest = SocialService();
+late DemoSocial demo;
 
-Widget _app(Widget home, ThemeMode mode) => MultiProvider(
+Widget _app(Widget home, ThemeMode mode, SocialService social) => MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: store),
-        ChangeNotifierProvider.value(value: social),
+        ChangeNotifierProvider<SocialService>.value(value: social),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -112,12 +119,21 @@ Widget _app(Widget home, ThemeMode mode) => MultiProvider(
       ),
     );
 
-Future<void> _shoot(WidgetTester t, String name, Widget home, {ThemeMode mode = ThemeMode.light}) async {
+Future<void> _shoot(WidgetTester t, String name, Widget home,
+    {ThemeMode mode = ThemeMode.light, bool signedIn = true}) async {
   t.view.physicalSize = const Size(1170, 2532);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
-  await t.pumpWidget(_app(home, mode));
-  await t.pump(const Duration(milliseconds: 600));
+  await t.pumpWidget(_app(home, mode, signedIn ? demo : guest));
+  await t.pump(const Duration(milliseconds: 300));
+  await t.pump(const Duration(milliseconds: 300));
+  // Fotoğrafların gerçekten yüklenmesini bekle
+  await t.runAsync(() async {
+    for (final el in find.byType(Image).evaluate()) {
+      await precacheImage((el.widget as Image).image, el);
+    }
+  });
+  await t.pump(const Duration(milliseconds: 300));
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 }
 
@@ -131,6 +147,13 @@ void main() {
     store = AppStore();
     await store.load(dir: dir, ticker: false);
     _seedDemo(store);
+    final demoDir = '${Directory.current.path}/screenshots/demo';
+    demo = DemoSocial(demoDir);
+    await File('$demoDir/vitaminler.png').copy('${store.imagesDir.path}/vit.png');
+    await File('$demoDir/lizozomal.png').copy('${store.imagesDir.path}/liz.png');
+    final bio = store.subject('biyokimya')!;
+    bio.topics[8].entries.insert(0, Entry(id: 'ph1', type: 'photo', image: 'vit.png', text: 'Kendi özet tablom'));
+    bio.topics[4].entries.add(Entry(id: 'ph2', type: 'photo', image: 'liz.png', private: true));
   });
 
   testWidgets('01 ana sayfa', (t) => _shoot(t, '01_ana_sayfa', const HomeShell()));
@@ -139,13 +162,34 @@ void main() {
   testWidgets('04 konu', (t) => _shoot(t, '04_konu', TopicDetailScreen(topicId: store.subject('biyokimya')!.topics[8].id)));
   testWidgets('05 bos konu', (t) => _shoot(t, '05_bos_konu', TopicDetailScreen(topicId: store.subject('anatomi')!.topics[1].id)));
   testWidgets('06 plan', (t) => _shoot(t, '06_plan', const HomeShell(initialTab: 2)));
-  testWidgets('07 odak', (t) => _shoot(t, '07_odak', const HomeShell(initialTab: 3)));
+  testWidgets('07 odak', (t) async {
+    store.timer
+      ..pomodoro = true
+      ..phase = 'work'
+      ..running = true
+      ..accumulated = 0
+      ..startedAt = DateTime.now().subtract(const Duration(minutes: 31, seconds: 48));
+    await _shoot(t, '07_odak', const HomeShell(initialTab: 3));
+    store.timer
+      ..running = false
+      ..startedAt = null
+      ..pomodoro = false;
+  });
   testWidgets('08 odak koyu', (t) => _shoot(t, '08_odak_koyu', const HomeShell(initialTab: 3), mode: ThemeMode.dark));
   testWidgets('09 istatistik', (t) => _shoot(t, '09_istatistik', const StatsScreen(standalone: true)));
-  testWidgets('12 akis girissiz', (t) => _shoot(t, '12_akis', const HomeShell(initialTab: 1)));
-  testWidgets('13 profil girissiz', (t) => _shoot(t, '13_profil', const HomeShell(initialTab: 4)));
-  testWidgets('14 giris', (t) => _shoot(t, '14_giris', const AuthScreen(startWithSignUp: true)));
-  testWidgets('15 paylas', (t) => _shoot(t, '15_paylas', ComposeScreen(topic: store.subject('biyokimya')!.topics[8])));
   testWidgets('10 tekrar', (t) => _shoot(t, '10_tekrar', const ReviewScreen()));
   testWidgets('11 ayarlar', (t) => _shoot(t, '11_ayarlar', const SettingsScreen()));
+  testWidgets('12 akis', (t) => _shoot(t, '12_akis', const HomeShell(initialTab: 1)));
+  testWidgets('13 profil', (t) => _shoot(t, '13_profil', const HomeShell(initialTab: 4)));
+  testWidgets('14 giris', (t) => _shoot(t, '14_giris', const AuthScreen(startWithSignUp: true), signedIn: false));
+  testWidgets('15 paylas', (t) => _shoot(t, '15_paylas', ComposeScreen(topic: store.subject('biyokimya')!.topics[8])));
+  testWidgets('16 akis girissiz', (t) => _shoot(t, '16_akis_girissiz', const HomeShell(initialTab: 1), signedIn: false));
+  testWidgets('17 bildirimler', (t) => _shoot(t, '17_bildirimler', const NotificationsScreen()));
+  testWidgets('18 siralama', (t) => _shoot(t, '18_siralama', const LeaderboardScreen()));
+  testWidgets('19 gizli profil', (t) => _shoot(t, '19_gizli_profil', const UserProfileScreen(userId: 'ahmet')));
+  testWidgets('20 yorumlar', (t) async {
+    final post = (await demo.feed('following')).first;
+    await _shoot(t, '20_yorumlar', PostDetailScreen(post: post));
+  });
+  testWidgets('21 akis koyu', (t) => _shoot(t, '21_akis_koyu', const HomeShell(initialTab: 1), mode: ThemeMode.dark));
 }

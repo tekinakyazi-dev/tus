@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -67,6 +69,10 @@ class _SignedImageState extends State<SignedImage> {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    // Yerel dosya yolu (önizleme/demo) doğrudan gösterilir; sunucu yolları "kullanici/…" biçimindedir.
+    if (widget.path.startsWith('/')) {
+      return Image.file(File(widget.path), fit: widget.fit);
+    }
     return FutureBuilder<String?>(
       future: _url,
       builder: (context, snap) {
