@@ -55,8 +55,9 @@ String fmtDur(int sec) {
 }
 
 String fmtShort(int sec) {
-  if (sec < 3600) return '${sec ~/ 60}dk';
-  return '${(sec / 3600).toStringAsFixed(1)}sa';
+  if (sec < 3600) return '${sec ~/ 60} dk';
+  final h = sec / 3600;
+  return h >= 10 ? '${h.round()} sa' : '${h.toStringAsFixed(1).replaceAll('.', ',')} sa';
 }
 
 String fmtClock(int sec) {

@@ -141,7 +141,7 @@ class _ProgressCard extends StatelessWidget {
             size: 58,
             stroke: 7,
             color: all ? AppColors.green : AppColors.primary,
-            child: Text('${(v * 100).round()}%', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+            child: Text('%${(v * 100).round()}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
           ),
           const SizedBox(width: 16),
           Expanded(
