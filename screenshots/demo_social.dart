@@ -22,7 +22,7 @@ class DemoSocial extends SocialService {
     following: 96,
     posts: 24,
     termsVersion: 1,
-    faculty: 'Selçuk Üniversitesi Tıp Fakültesi',
+    faculty: 'Selçuk Üniversitesi',
     serverBadges: ['kurucu', 'davetci'],
     streak: 8,
   );
@@ -102,7 +102,7 @@ class DemoSocial extends SocialService {
   Future<void> recordSave(String postId) async {}
 
   @override
-  Future<List<String>> faculties() async => ['Selçuk Üniversitesi Tıp Fakültesi', 'Hacettepe Üniversitesi Tıp Fakültesi'];
+  Future<List<String>> faculties() async => ['Selçuk Üniversitesi', 'Hacettepe Üniversitesi'];
 
   @override
   Future<List<LivePerson>> studyingNow() async => [
@@ -123,9 +123,9 @@ class DemoSocial extends SocialService {
 
   @override
   Future<List<FacultyRow>> facultyRanking() async => const [
-        FacultyRow(faculty: 'Hacettepe Üniversitesi Tıp Fakültesi', members: 84, avgSeconds: 31 * 3600),
-        FacultyRow(faculty: 'Selçuk Üniversitesi Tıp Fakültesi', members: 57, avgSeconds: 29 * 3600 + 30 * 60),
-        FacultyRow(faculty: 'Ege Üniversitesi Tıp Fakültesi', members: 63, avgSeconds: 27 * 3600),
+        FacultyRow(faculty: 'Hacettepe Üniversitesi', members: 84, avgSeconds: 31 * 3600),
+        FacultyRow(faculty: 'Selçuk Üniversitesi', members: 57, avgSeconds: 29 * 3600 + 30 * 60),
+        FacultyRow(faculty: 'Ege Üniversitesi', members: 63, avgSeconds: 27 * 3600),
       ];
 
   @override

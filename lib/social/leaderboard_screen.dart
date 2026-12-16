@@ -5,11 +5,11 @@ import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
-import 'edit_profile_screen.dart';
 import 'profile_screen.dart';
 import 'share_card.dart';
 import 'social_models.dart';
 import 'social_service.dart';
+import 'faculty_picker.dart';
 import 'social_widgets.dart';
 
 const _medals = [Color(0xFFF5B000), Color(0xFFA0A7B4), Color(0xFFCD7F4E)];
@@ -260,7 +260,14 @@ class _FacultyPrompt extends StatelessWidget {
             width: double.infinity,
             child: FilledButton(
               onPressed: () async {
-                await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const EditProfileScreen()));
+                final svc = context.read<SocialService>();
+                final v = await pickFaculty(context);
+                if (v == null || v.isEmpty) return;
+                try {
+                  await svc.updateProfile({'faculty': v});
+                } catch (e) {
+                  if (context.mounted) snack(context, socialError(e));
+                }
                 onDone();
               },
               child: const Text('Fakülteni seç'),

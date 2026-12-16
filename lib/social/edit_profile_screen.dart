@@ -8,6 +8,8 @@ import '../widgets.dart';
 import 'social_service.dart';
 import 'blocked_screen.dart';
 import 'social_widgets.dart';
+import 'faculty_picker.dart';
+import '../faculty_list.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -22,16 +24,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final _name = TextEditingController(text: _svc.me?.fullName ?? '');
   late final _bio = TextEditingController(text: _svc.me?.bio ?? '');
   late final _school = TextEditingController(text: _svc.me?.school ?? '');
-  late final _faculty = TextEditingController(text: _svc.me?.faculty ?? '');
-  List<String> _known = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _svc.faculties().then((v) {
-      if (mounted) setState(() => _known = v);
-    }).catchError((_) {});
-  }
+  late String? _faculty = isKnownFaculty(_svc.me?.faculty) ? _svc.me?.faculty : null;
   late bool _private = _svc.me?.isPrivate ?? true;
   late bool _stats = _svc.me?.showStats ?? true;
   bool _busy = false;
@@ -43,7 +36,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _name.dispose();
     _bio.dispose();
     _school.dispose();
-    _faculty.dispose();
     super.dispose();
   }
 
@@ -72,9 +64,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'full_name': _name.text.trim(),
         'bio': _bio.text.trim(),
         'school': _school.text.trim(),
-        'faculty': _faculty.text.trim().replaceAll(RegExp(r'\s+'), ' ').isEmpty
-            ? null
-            : _faculty.text.trim().replaceAll(RegExp(r'\s+'), ' '),
+        'faculty': _faculty,
         'is_private': _private,
         'show_stats': _stats,
       });
@@ -149,33 +139,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           label('Ad soyad'),
           TextField(controller: _name, textCapitalization: TextCapitalization.words, maxLength: 60),
           label('Fakülte (lig için)'),
-          TextField(
-            controller: _faculty,
-            maxLength: 80,
-            textCapitalization: TextCapitalization.words,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(hintText: 'Örn. Selçuk Üniversitesi Tıp Fakültesi'),
+          Material(
+            color: Theme.of(context).inputDecorationTheme.fillColor,
+            borderRadius: BorderRadius.circular(16),
+            child: ListTile(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              leading: const Icon(Icons.account_balance_rounded),
+              title: Text(_faculty ?? 'Listeden seç', maxLines: 2, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.expand_more_rounded),
+              onTap: () async {
+                final v = await pickFaculty(context, current: _faculty);
+                if (v != null) setState(() => _faculty = v.isEmpty ? null : v);
+              },
+            ),
           ),
-          Builder(builder: (context) {
-            final q = trLower(_faculty.text.trim());
-            final sug = _known.where((f) => q.isEmpty || trLower(f).contains(q)).where((f) => f != _faculty.text.trim()).take(6).toList();
-            if (sug.isEmpty) return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final f in sug)
-                    ChoicePill(label: f, selected: false, onTap: () => setState(() => _faculty.text = f)),
-                ],
-              ),
-            );
-          }),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-            child: Text('Aynı fakülteden arkadaşlarınla aynı yazımı seç ki aynı ligde olun.', style: tt.bodySmall),
-          ),
+          const SizedBox(height: 12),
           label('Okul / dönem'),
           TextField(
             controller: _school,

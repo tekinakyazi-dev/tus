@@ -16,6 +16,7 @@ import 'package:tus_defterim/screens/review_screen.dart';
 import 'package:tus_defterim/screens/cards_screen.dart';
 import 'package:tus_defterim/social/share_card.dart';
 import 'package:tus_defterim/screens/stats_screen.dart';
+import 'package:tus_defterim/social/edit_profile_screen.dart';
 import 'package:tus_defterim/social/auth_screen.dart';
 import 'package:tus_defterim/social/compose_screen.dart';
 import 'package:tus_defterim/screens/settings_screen.dart';
@@ -224,5 +225,21 @@ void main() {
   testWidgets('23 paylasim karti', (t) => _shoot(t, '23_paylasim_karti', const ShareCardScreen(rankText: 'Selçuk Tıp liginde 2. sıradayım')));
   testWidgets('24 fakulte ligi', (t) => _shoot(t, '24_fakulte_ligi', const LeaderboardScreen(initialTab: 1)));
   testWidgets('25 fakulteler', (t) => _shoot(t, '25_fakulteler', const LeaderboardScreen(initialTab: 2)));
+  testWidgets('26 fakulte sec', (t) async {
+    t.view.physicalSize = const Size(1170, 2532);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_app(const EditProfileScreen(), ThemeMode.light, demo));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.text('Selçuk Üniversitesi'));
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 150));
+    }
+    await t.enterText(find.byType(TextField).last, 'konya');
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 150));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/26_fakulte_sec.png'));
+  });
   testWidgets('21 akis koyu', (t) => _shoot(t, '21_akis_koyu', const HomeShell(initialTab: 1), mode: ThemeMode.dark));
 }
