@@ -56,6 +56,16 @@ jobs:
           path: screenshots/goldens/
           if-no-files-found: ignore
 
+      - name: Ekran görüntülerini 'ekran-goruntuleri' dalına koy
+        if: github.event_name != 'pull_request' && steps.shots.outcome == 'success'
+        run: |
+          rm -rf /tmp/shots && cp -r screenshots/goldens /tmp/shots
+          cd /tmp/shots
+          git init -q -b ekran-goruntuleri
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Ekran görüntüleri ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ekran-goruntuleri
+
       - name: APK derle
         run: flutter build apk --release
 
