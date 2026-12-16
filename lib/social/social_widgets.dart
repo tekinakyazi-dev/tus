@@ -220,6 +220,16 @@ class _PostCardState extends State<PostCard> {
                   push(context, UserProfileScreen(userId: p.userId));
                 },
               ),
+            if (!mine)
+              ListTile(
+                leading: const Icon(Icons.flag_outlined, color: AppColors.red),
+                title: const Text('Bildir', style: TextStyle(color: AppColors.red)),
+                subtitle: const Text('Telif ihlali, uygunsuz içerik ya da spam'),
+                onTap: () {
+                  Navigator.pop(c);
+                  _report();
+                },
+              ),
             if (mine)
               ListTile(
                 leading: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
@@ -241,6 +251,45 @@ class _PostCardState extends State<PostCard> {
         ),
       ),
     );
+  }
+
+  Future<void> _report() async {
+    final svc = context.read<SocialService>();
+    const reasons = [
+      ('copyright', 'Telif hakkı ihlali', 'Kitap, soru bankası veya kurs materyali izinsiz paylaşılmış'),
+      ('inappropriate', 'Uygunsuz içerik', 'Hakaret, hasta mahremiyeti ihlali vb.'),
+      ('spam', 'Spam / reklam', null),
+      ('other', 'Diğer', null),
+    ];
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('Neden bildiriyorsun?', style: Theme.of(c).textTheme.titleLarge),
+            ),
+            for (final (k, title, sub) in reasons)
+              ListTile(
+                title: Text(title),
+                subtitle: sub == null ? null : Text(sub),
+                onTap: () => Navigator.pop(c, k),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (reason == null) return;
+    try {
+      await svc.report(p.id, reason);
+      if (mounted) snack(context, 'Bildirimin alındı. Birden fazla bildirim alan paylaşımlar gizlenir.');
+    } catch (e) {
+      if (mounted) snack(context, socialError(e));
+    }
   }
 
   @override
@@ -283,6 +332,22 @@ class _PostCardState extends State<PostCard> {
               ],
             ),
           ),
+          if (p.hidden)
+            Container(
+              margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: AppColors.red.withAlpha(24), borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                children: [
+                  const Icon(Icons.visibility_off_rounded, size: 18, color: AppColors.red),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('Bu paylaşım bildirimler nedeniyle gizlendi; sadece sen görüyorsun.',
+                        style: tt.bodySmall?.copyWith(color: AppColors.red)),
+                  ),
+                ],
+              ),
+            ),
           // Ders / konu
           if (p.subjectId != null || p.topicTitle.isNotEmpty)
             Padding(

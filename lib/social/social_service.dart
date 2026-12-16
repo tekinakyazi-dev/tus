@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models.dart';
 import '../store.dart';
 import 'social_models.dart';
+import 'terms.dart';
 
 /// Supabase projesi (yayınlanabilir anahtar; güvenlik veritabanı kurallarıyla sağlanır).
 const supabaseUrl = 'https://hrsqzmbnuophfntcugjb.supabase.co';
@@ -27,6 +28,7 @@ class SocialService extends ChangeNotifier {
   SupabaseClient get _db => Supabase.instance.client;
   String? get uid => ready ? _db.auth.currentUser?.id : null;
   bool get signedIn => uid != null;
+  bool get needsTerms => signedIn && me != null && me!.termsVersion < kTermsVersion;
 
   static Future<void> initialize() async {
     await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
@@ -75,7 +77,7 @@ class SocialService extends ChangeNotifier {
     final r = await _db.auth.signUp(
       email: email.trim(),
       password: password,
-      data: {'username': username.toLowerCase(), 'full_name': fullName.trim()},
+      data: {'username': username.toLowerCase(), 'full_name': fullName.trim(), 'terms_version': kTermsVersion},
     );
     if (r.session != null) {
       await refreshMe();
@@ -110,6 +112,21 @@ class SocialService extends ChangeNotifier {
     await _db.auth.signOut();
     me = null;
     notifyListeners();
+  }
+
+  Future<void> acceptTerms() async {
+    await _db.rpc('accept_terms', params: {'version': kTermsVersion});
+    await refreshMe();
+  }
+
+  /// Paylaşımı bildir (telif, uygunsuz, spam, diğer).
+  Future<void> report(String postId, String reason, {String? note}) async {
+    try {
+      await _db.from('reports').insert({'post_id': postId, 'reason': reason, 'note': note});
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') return; // zaten bildirmiş
+      rethrow;
+    }
   }
 
   Future<void> refreshMe() async {

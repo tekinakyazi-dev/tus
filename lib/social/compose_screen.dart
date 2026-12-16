@@ -11,6 +11,7 @@ import '../ui.dart';
 import '../widgets.dart';
 import 'social_service.dart';
 import 'social_widgets.dart';
+import 'terms_screen.dart';
 
 /// Yeni paylaşım. Bir konudan açılırsa o konunun notları/fotoğrafları seçilebilir gelir.
 class ComposeScreen extends StatefulWidget {
@@ -26,7 +27,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
   late final _topic = TextEditingController(text: widget.topic?.title ?? '');
   final _body = TextEditingController();
   final List<File> _photos = [];
-  late final Set<String> _pickedEntries = {...?widget.topic?.entries.map((e) => e.id)};
+  final Set<String> _pickedEntries = {};
+  bool _rights = false;
   bool _sending = false;
   String? _progress;
 
@@ -60,7 +62,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
     final photos = <File>[];
     if (t != null) {
       for (final e in t.entries) {
-        if (!_pickedEntries.contains(e.id)) continue;
+        if (!_pickedEntries.contains(e.id) || e.private) continue;
         if (e.isPhoto) {
           photos.add(store.imageFile(e));
         } else {
@@ -70,6 +72,10 @@ class _ComposeScreenState extends State<ComposeScreen> {
     }
     photos.addAll(_photos);
     final body = [_body.text.trim(), ...notes].where((x) => x.isNotEmpty).join('\n\n');
+    if (!_rights) {
+      snack(context, 'Paylaşmadan önce içerik beyanını onayla');
+      return;
+    }
     if (body.isEmpty && photos.isEmpty) {
       snack(context, 'Bir fotoğraf ya da yazı ekle');
       return;
@@ -123,12 +129,21 @@ class _ComposeScreenState extends State<ComposeScreen> {
       );
     }
 
+    if (svc.needsTerms) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const SingleChildScrollView(padding: EdgeInsets.all(20), child: TermsGate()),
+      );
+    }
+
     Widget label(String t) => Padding(
           padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
           child: Text(t, style: tt.labelMedium),
         );
 
-    final entries = widget.topic?.entries ?? const <Entry>[];
+    final all = widget.topic?.entries ?? const <Entry>[];
+    final entries = all.where((e) => !e.private).toList();
+    final privateCount = all.length - entries.length;
 
     return Scaffold(
       appBar: AppBar(
@@ -138,7 +153,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-              onPressed: _sending ? null : _send,
+              onPressed: _sending || !_rights ? null : _send,
               child: const Text('Paylaş'),
             ),
           ),
@@ -172,6 +187,20 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 hintText: 'Ne paylaşıyorsun? Örn. "Lizozomal depo hastalıkları — bu tablo hayat kurtarır"',
               ),
             ),
+            if (privateCount > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.lock_rounded, size: 15, color: p.muted),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text('$privateCount kayıt "sadece bende" olarak işaretli, burada gösterilmiyor',
+                          style: tt.bodySmall),
+                    ),
+                  ],
+                ),
+              ),
             if (entries.isNotEmpty) ...[
               label('Defterinden seç'),
               Wrap(
@@ -246,6 +275,27 @@ class _ComposeScreenState extends State<ComposeScreen> {
               decoration: const InputDecoration(hintText: 'Örn. Vitaminler', counterText: ''),
             ),
             const SizedBox(height: 18),
+            AppCard(
+              color: (_rights ? AppColors.green : AppColors.amber).withAlpha(p.isDark ? 40 : 20),
+              border: false,
+              padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+              onTap: () => setState(() => _rights = !_rights),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CheckCircle(done: _rights, size: 24, onTap: () => setState(() => _rights = !_rights)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Bu içerik bana ait ya da paylaşma iznim var. TUS kitabı, soru bankası veya kurs '
+                      'materyalinden izinsiz sayfa/tablo paylaşmıyorum. Paylaşımın tüm sorumluluğu bana aittir.',
+                      style: tt.bodyMedium?.copyWith(fontSize: 13.5, height: 1.45),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Icon(svc.me?.isPrivate == false ? Icons.public_rounded : Icons.lock_outline_rounded,

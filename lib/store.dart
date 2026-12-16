@@ -248,6 +248,11 @@ class AppStore extends ChangeNotifier {
     return t;
   }
 
+  void togglePrivate(Entry e) {
+    e.private = !e.private;
+    _commit();
+  }
+
   void deleteEntry(Topic t, Entry e) {
     _deleteImage(e);
     t.entries.remove(e);

@@ -11,6 +11,7 @@ class Profile {
   final int followers;
   final int following;
   final int posts;
+  final int termsVersion;
 
   const Profile({
     required this.id,
@@ -24,6 +25,7 @@ class Profile {
     this.followers = 0,
     this.following = 0,
     this.posts = 0,
+    this.termsVersion = 0,
   });
 
   String get displayName => fullName.isEmpty ? username : fullName;
@@ -40,6 +42,7 @@ class Profile {
         followers: (j['followers_count'] as int?) ?? 0,
         following: (j['following_count'] as int?) ?? 0,
         posts: (j['posts_count'] as int?) ?? 0,
+        termsVersion: (j['terms_version'] as int?) ?? 0,
       );
 }
 
@@ -60,6 +63,7 @@ class Post {
   int commentCount;
   final DateTime createdAt;
   bool liked;
+  final bool hidden;
 
   Post({
     required this.id,
@@ -75,6 +79,7 @@ class Post {
     required this.commentCount,
     required this.createdAt,
     required this.liked,
+    this.hidden = false,
   });
 
   String get displayName => fullName.isEmpty ? username : fullName;
@@ -93,6 +98,7 @@ class Post {
         commentCount: (j['comment_count'] as int?) ?? 0,
         createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
         liked: (j['liked'] as bool?) ?? false,
+        hidden: (j['hidden'] as bool?) ?? false,
       );
 }
 

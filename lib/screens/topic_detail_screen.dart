@@ -84,6 +84,22 @@ class TopicDetailScreen extends StatelessWidget {
           const SizedBox(height: 18),
           _ReviewPanel(topic: t),
           SectionTitle('Notlar ve fotoğraflar', trailingText: t.entries.isEmpty ? null : '${t.entries.length}'),
+          if (t.entries.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 0, 2, 12),
+              child: Row(
+                children: [
+                  Icon(Icons.phone_android_rounded, size: 15, color: context.pal.muted),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Bunlar sadece telefonunda. Telifli kayıtları basılı tutup "Sadece bende kalsın" yap; paylaşımda hiç çıkmaz.',
+                      style: tt.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (t.entries.isEmpty) _EmptyNotes(onPick: (camera) => _pick(context, t, camera: camera)),
           for (final e in t.entries)
             e.isPhoto
@@ -383,7 +399,10 @@ class _PhotoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Image.file(
+          Stack(
+            fit: StackFit.passthrough,
+            children: [
+              Image.file(
             s.imageFile(entry),
             fit: BoxFit.fitWidth,
             cacheWidth: 1200,
@@ -391,12 +410,36 @@ class _PhotoCard extends StatelessWidget {
               height: 140,
               child: Center(child: Icon(Icons.broken_image_outlined, size: 40, color: context.pal.muted)),
             ),
+              ),
+              if (entry.private)
+                const Positioned(top: 10, left: 10, child: _LockBadge()),
+            ],
           ),
           if (entry.text.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
               child: Text(entry.text, style: Theme.of(context).textTheme.bodyMedium),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LockBadge extends StatelessWidget {
+  const _LockBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(color: Colors.black.withAlpha(150), borderRadius: BorderRadius.circular(99)),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.lock_rounded, size: 13, color: Colors.white),
+          SizedBox(width: 4),
+          Text('Sadece bende', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -427,6 +470,10 @@ class _NoteCard extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(child: Text(entry.text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.55))),
+          if (entry.private) ...[
+            const SizedBox(width: 8),
+            Icon(Icons.lock_rounded, size: 16, color: p.muted),
+          ],
         ],
       ),
     );
@@ -462,6 +509,17 @@ void _entryMenu(BuildContext context, Topic t, Entry e) {
               } else {
                 await _editNote(context, e);
               }
+            },
+          ),
+          ListTile(
+            leading: Icon(e.private ? Icons.lock_open_rounded : Icons.lock_rounded),
+            title: Text(e.private ? 'Paylaşılabilir yap' : 'Sadece bende kalsın'),
+            subtitle: Text(e.private
+                ? 'Paylaşım ekranında seçilebilir olur'
+                : 'Telifli içerikler için: paylaşım ekranında hiç görünmez'),
+            onTap: () {
+              Navigator.pop(c);
+              s.togglePrivate(e);
             },
           ),
           if (idx > 0)

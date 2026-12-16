@@ -10,6 +10,7 @@ import 'notifications_screen.dart';
 import 'social_models.dart';
 import 'social_service.dart';
 import 'social_widgets.dart';
+import 'terms_screen.dart';
 import 'user_search_screen.dart';
 
 /// Takip ettiklerinin paylaşımları ve keşfet.
@@ -96,6 +97,17 @@ class _FeedScreenState extends State<FeedScreen> {
                     'beğendiklerini tek dokunuşla kendi defterine ekle.',
               ),
             ],
+          ),
+        ),
+      );
+    }
+    if (svc.needsTerms) {
+      return const Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 120),
+            child: Column(children: [PageHeader(title: 'Akış'), TermsGate()]),
           ),
         ),
       );

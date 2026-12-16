@@ -8,6 +8,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import '../social/terms_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -193,6 +194,20 @@ class SettingsScreen extends StatelessWidget {
             value: st.themeMode,
             onChanged: (v) => s.updateSettings((x) => x.themeMode = v),
           ),
+          group('Yasal', [
+            ListTile(
+              leading: const IconBadge(Icons.gavel_rounded, color: AppColors.primary, size: 36),
+              title: const Text('Kullanım Koşulları'),
+              trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+              onTap: () => push(context, const TermsScreen()),
+            ),
+            ListTile(
+              leading: const IconBadge(Icons.privacy_tip_rounded, color: AppColors.green, size: 36),
+              title: const Text('Aydınlatma Metni'),
+              trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+              onTap: () => push(context, const TermsScreen(privacy: true)),
+            ),
+          ]),
           const SizedBox(height: 28),
           Text(
             'Tüm notların ve fotoğrafların yalnızca bu telefonda saklanır, internet gerekmez. '

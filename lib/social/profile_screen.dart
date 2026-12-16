@@ -14,6 +14,7 @@ import 'notifications_screen.dart';
 import 'social_models.dart';
 import 'social_service.dart';
 import 'social_widgets.dart';
+import 'terms_screen.dart';
 
 /// Alt menüdeki "Profil" sekmesi.
 class ProfileTab extends StatelessWidget {
@@ -44,6 +45,17 @@ class ProfileTab extends StatelessWidget {
               const SizedBox(height: 12),
               const _StatsLink(),
             ],
+          ),
+        ),
+      );
+    }
+    if (svc.needsTerms) {
+      return const Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 120),
+            child: Column(children: [PageHeader(title: 'Profil'), TermsGate()]),
           ),
         ),
       );

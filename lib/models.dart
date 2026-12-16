@@ -19,14 +19,15 @@ class Entry {
   String text; // not metni ya da fotoğraf açıklaması
   final String? image; // uygulama klasöründeki dosya adı
   final DateTime createdAt;
+  bool private; // true: "sadece bende kalsın", paylaşım ekranında görünmez
 
-  Entry({required this.id, required this.type, this.text = '', this.image, DateTime? createdAt})
+  Entry({required this.id, required this.type, this.text = '', this.image, DateTime? createdAt, this.private = false})
       : createdAt = createdAt ?? DateTime.now();
 
   bool get isPhoto => type == 'photo';
 
   Map<String, dynamic> toJson() =>
-      {'id': id, 'type': type, 'text': text, 'image': image, 'createdAt': createdAt.toIso8601String()};
+      {'id': id, 'type': type, 'text': text, 'image': image, 'createdAt': createdAt.toIso8601String(), 'private': private};
 
   factory Entry.fromJson(Map<String, dynamic> j) => Entry(
         id: j['id'] as String,
@@ -34,6 +35,7 @@ class Entry {
         text: (j['text'] as String?) ?? '',
         image: j['image'] as String?,
         createdAt: DateTime.parse(j['createdAt'] as String),
+        private: (j['private'] as bool?) ?? false,
       );
 }
 

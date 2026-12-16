@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'social_service.dart';
+import 'terms_screen.dart';
 
 /// Giriş yap / hesap oluştur.
 class AuthScreen extends StatefulWidget {
@@ -25,6 +26,8 @@ class _AuthScreenState extends State<AuthScreen> {
   final _name = TextEditingController();
   bool _busy = false;
   bool _showPass = false;
+  bool _terms = false;
+  bool _privacy = false;
   String? _error;
   String? _userHint;
   bool? _userOk;
@@ -82,6 +85,9 @@ class _AuthScreenState extends State<AuthScreen> {
     if (pass.length < 6) return setState(() => _error = 'Şifre en az 6 karakter olmalı');
     if (_signUp && !_userRe.hasMatch(_user.text)) return setState(() => _error = 'Kullanıcı adını kontrol et');
     if (_signUp && _userOk == false) return setState(() => _error = 'Bu kullanıcı adı alınmış');
+    if (_signUp && (!_terms || !_privacy)) {
+      return setState(() => _error = 'Devam etmek için Kullanım Koşulları ve Aydınlatma Metni\'ni onayla');
+    }
 
     setState(() => _busy = true);
     try {
@@ -221,9 +227,18 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
               ),
             ),
+          if (_signUp) ...[
+            const SizedBox(height: 14),
+            TermsChecks(
+              terms: _terms,
+              privacy: _privacy,
+              onTerms: (v) => setState(() => _terms = v),
+              onPrivacy: (v) => setState(() => _privacy = v),
+            ),
+          ],
           const SizedBox(height: 20),
           FilledButton(
-            onPressed: _busy ? null : _submit,
+            onPressed: _busy || (_signUp && (!_terms || !_privacy)) ? null : _submit,
             child: _busy
                 ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                 : Text(_signUp ? 'Hesap oluştur' : 'Giriş yap'),
