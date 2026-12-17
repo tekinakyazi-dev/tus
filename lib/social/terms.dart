@@ -1,6 +1,6 @@
 /// Kullanım koşulları ve aydınlatma metni. Metin değişirse sürümü artır:
 /// eski sürümü onaylamış kullanıcılardan yeniden onay istenir.
-const kTermsVersion = 1;
+const kTermsVersion = 2;
 
 class TermsSection {
   final String title;
@@ -58,35 +58,81 @@ const termsSections = <TermsSection>[
     'Bu koşullar güncellenebilir. Önemli bir değişiklikte, sosyal özellikleri kullanmaya devam etmeden önce '
         'yeni metni onaylaman istenir.',
   ),
+  TermsSection(
+    '8. Yaş sınırı',
+    'TUS Defterim tıp fakültesi öğrencileri, mezunları ve TUS adayları için hazırlanmıştır. Hesap '
+        'açıp sosyal özellikleri kullanabilmen için 18 yaşını doldurmuş olman gerekir.',
+  ),
+  TermsSection(
+    '9. ÖSYM ile ilişki',
+    'TUS Defterim bağımsız bir çalışma aracıdır. ÖSYM ya da herhangi bir kamu kurumu, yayınevi veya kurs '
+        'ile bağlantısı yoktur. Sınav tarihleri ve resmî duyurular için ÖSYM\'nin kendi kaynaklarını takip et.',
+  ),
+  TermsSection(
+    '10. İletişim',
+    'Koşullarla, telif başvurularıyla ya da hesabınla ilgili her konuda drtekinakyazi@gmail.com adresine '
+        'yazabilirsin.',
+  ),
 ];
 
 const privacyTitle = 'Kişisel Verilerin Korunması Aydınlatma Metni';
 
 const privacySections = <TermsSection>[
   TermsSection(
+    'Veri sorumlusu',
+    'Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında hazırlanmıştır. Veri '
+        'sorumlusu Tekin AKYAZI\'dır. İletişim: drtekinakyazi@gmail.com',
+  ),
+  TermsSection(
     'Hangi veriler işlenir?',
-    'Hesap oluşturduğunda e-posta adresin, kullanıcı adın, isteğe bağlı olarak adın, okulun/dönemin, profil '
-        'fotoğrafın ve hakkında yazın; uygulamayı kullandıkça paylaşımların, yorumların, beğenilerin, takip '
-        'ilişkilerin ve "çalışma süremi göster" açıksa günlük toplam çalışma süren işlenir.',
+    'Hesap bilgileri: e-posta adresin ve kullanıcı adın. İsteğe bağlı olarak adın, okulun/dönemin, '
+        'fakülten, profil fotoğrafın ve hakkında yazın.\n\nPaylaşım ve etkileşim bilgileri: paylaşımların ve '
+        'fotoğrafları, yorumların, beğenilerin, kaydettiğin paylaşımlar, takip ilişkilerin, uygulama içi '
+        'bildirimlerin, gün serin ve rozetlerin. Bir davet koduyla katıldıysan seni davet eden '
+        'kullanıcı.\n\nÇalışma bilgileri: "çalışma süremi göster" açıksa günlük toplam çalışma süren. '
+        'Kronometre çalışırken hangi derse çalıştığın ve başlama saatin; "çalışma süremi göster" açıksa bunu '
+        'yalnızca onaylı takipçilerin "Şu an çalışıyor" bölümünde görür, kronometre durunca '
+        'silinir.\n\nGüvenlik bilgileri: şikâyet ettiğin paylaşımlar ve şikâyet nedenin, engellediğin '
+        'kullanıcılar. Giriş sırasında hizmet sağlayıcımızın sunucuları güvenlik amacıyla bağlantı kayıtları '
+        '(IP adresi gibi) tutar.',
   ),
   TermsSection(
     'Hangi veriler işlenmez?',
     'Defterine eklediğin ama paylaşmadığın notlar ve fotoğraflar, planların ve tekrar geçmişin yalnızca '
-        'telefonunda kalır; sunucuya gönderilmez.',
+        'telefonunda kalır; sunucuya gönderilmez. Uygulamada reklam, analitik ya da konum takibi yoktur.',
   ),
   TermsSection(
-    'Neden işlenir?',
-    'Hesabının oluşturulması ve güvenliği, paylaşımlarının yalnızca izin verdiğin kişilere gösterilmesi, '
-        'takip ve bildirim özelliklerinin çalışması ve çalışma sıralamasının hazırlanması için.',
+    'Neden ve hangi hukuki sebeple işlenir?',
+    'Hesabının oluşturulması, paylaşımlarının yalnızca izin verdiğin kişilere gösterilmesi, takip, '
+        'bildirim ve çalışma sıralaması özelliklerinin çalışması için; bu veriler kullanım koşullarını kabul '
+        'ederek kurduğumuz sözleşmenin kurulması ve ifası için gereklidir (KVKK m.5/2-c).\n\nHesap güvenliği, '
+        'şikâyetlerin incelenmesi, engelleme ve kötüye kullanımın önlenmesi için; bu işleme veri sorumlusunun '
+        'meşru menfaatine dayanır (KVKK m.5/2-f).\n\nHukuka aykırı içeriklerle ilgili yasal yükümlülüklerin '
+        'yerine getirilmesi ve yetkili mercilerin talepleri için (KVKK m.5/2-ç).',
   ),
   TermsSection(
-    'Nerede saklanır?',
-    'Veriler, hizmet sağlayıcımız Supabase\'in Avrupa Birliği (Frankfurt) bölgesindeki sunucularında saklanır. '
-        'Bu nedenle verilerin yurt dışına aktarılmış olur.',
+    'Nerede saklanır, kimlere aktarılır?',
+    'Veriler, hizmet sağlayıcımız Supabase\'in Avrupa Birliği (Frankfurt, Almanya) bölgesindeki '
+        'sunucularında saklanır; bu nedenle verilerin yurt dışına aktarılmış olur. Bağlantılar şifrelidir '
+        '(HTTPS).\n\nVerilerin reklam amacıyla kullanılmaz, satılmaz ve üçüncü kişilerle paylaşılmaz. '
+        'Yalnızca kanunen zorunlu olduğunda yetkili kamu kurum ve kuruluşlarına verilebilir.',
+  ),
+  TermsSection(
+    'Ne kadar saklanır?',
+    'Verilerin hesabın açık kaldığı sürece saklanır. Hesabını sildiğinde sunucudaki tüm verilerin hemen '
+        've kalıcı olarak silinir. Bir paylaşımı sildiğinde o paylaşıma ait fotoğraf, yorum, beğeni ve '
+        'şikâyet kayıtları da silinir.',
   ),
   TermsSection(
     'Hakların',
-    'Verilerine erişme, düzeltme ve silinmesini isteme hakkın vardır. Profil bilgilerini uygulamadan '
-        'düzenleyebilir, hesabını sildiğinde tüm sunucu verilerinin silinmesini sağlayabilirsin.',
+    'KVKK m.11 uyarınca verilerinin işlenip işlenmediğini öğrenme, işlenmişse bilgi isteme, işlenme '
+        'amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, aktarıldığı kişileri bilme, eksik ya '
+        'da yanlışsa düzeltilmesini, silinmesini isteme, bu işlemlerin aktarıldığı kişilere bildirilmesini '
+        'isteme, otomatik analiz sonucu aleyhine bir sonuç çıkmasına itiraz etme ve kanuna aykırı işleme '
+        'nedeniyle zarara uğrarsan zararının giderilmesini isteme hakların vardır.\n\nProfil bilgilerini '
+        'uygulamadan düzenleyebilir, hesabını uygulama içinden silebilirsin. Diğer taleplerin için kayıtlı '
+        'e-posta adresinden drtekinakyazi@gmail.com adresine yazabilirsin; talebin en geç 30 gün içinde '
+        'ücretsiz olarak sonuçlandırılır. Yanıttan memnun kalmazsan Kişisel Verileri Koruma Kurulu\'na '
+        'şikâyette bulunabilirsin.',
   ),
 ];

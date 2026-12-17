@@ -36,12 +36,12 @@ ol li{{margin-bottom:6px}}a{{color:var(--p)}}
 <nav><a href="#gizlilik">Gizlilik</a><a href="#kosullar">Kullanım koşulları</a><a href="#hesap-silme">Hesap silme</a></nav></div></header>
 <main class="w">
 <section id="gizlilik"><h2>Gizlilik Politikası ve Aydınlatma Metni</h2><p class="muted">Sürüm {ver} · Veri sorumlusu: {OWNER} · İletişim: {CONTACT}</p>{render(priv)}
-<h3>Üçüncü taraflar</h3><p>Verilerin reklam amacıyla kullanılmaz ve satılmaz. Sunucu hizmeti Supabase tarafından sağlanır. Bağlantılar şifrelidir (HTTPS).</p></section>
+</section>
 <section id="kosullar"><h2>Kullanım Koşulları ve Telif Sorumluluğu Beyanı</h2><p class="muted">Sürüm {ver}</p>{render(terms)}</section>
 <section id="hesap-silme"><h2>Hesabını ve verilerini silme</h2>
 <p>Hesabını uygulamanın içinden, istediğin zaman silebilirsin:</p>
 <ol><li>TUS Defterim'i aç ve <b>Profil</b> sekmesine gir.</li><li><b>Profili düzenle</b>'ye dokun.</li><li>En alttaki <b>Hesabı sil</b>'e dokun ve onayla.</li></ol>
-<p><b>Silinenler:</b> profil bilgilerin, kullanıcı adın, profil fotoğrafın, paylaşımların ve fotoğrafları, yorumların, beğenilerin, takip ilişkilerin, bildirimlerin, çalışma süresi kayıtların ve koşul onay kaydın. Silme işlemi hemen yapılır; ayrıca saklanan bir kopya tutulmaz.</p>
+<p><b>Silinenler:</b> profil bilgilerin, kullanıcı adın, profil fotoğrafın, paylaşımların ve fotoğrafları, yorumların, beğenilerin, kaydettiklerin, takip ilişkilerin, bildirimlerin, çalışma süresi kayıtların, seri ve rozetlerin, şikâyet ve engelleme kayıtların ve koşul onay kaydın. Silme işlemi hemen yapılır; ayrıca saklanan bir kopya tutulmaz.</p>
 <p><b>Silinmeyenler:</b> telefonundaki defter (notlar, fotoğraflar, plan ve tekrar geçmişi) zaten sunucuda değildir; uygulamayı kaldırdığında telefonundan silinir.</p>
 <p>Uygulamaya erişemiyorsan, hesabına kayıtlı e-posta adresinden <b>{CONTACT}</b> adresine "Hesap silme talebi" konulu bir e-posta gönder; talebin en geç 30 gün içinde yerine getirilir.</p></section>
 <p class="muted">Son güncelleme: Aralık 2026</p>
