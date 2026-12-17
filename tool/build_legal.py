@@ -15,8 +15,8 @@ terms = sections(src[src.index('termsSections'):src.index('privacyTitle')])
 priv = sections(src[src.index('privacySections'):])
 def render(secs):
     return ''.join(f'<h3>{html.escape(t)}</h3>' + ''.join(f'<p>{html.escape(p)}</p>' for p in b.split('\n\n')) for t, b in secs)
-CONTACT = '[iletişim e-postası]'
-OWNER = '[geliştirici adı]'
+CONTACT = 'drtekinakyazi@gmail.com'
+OWNER = 'Tekin AKYAZI'
 page = f'''<!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TUS Defterim — Gizlilik, Koşullar ve Hesap Silme</title>
