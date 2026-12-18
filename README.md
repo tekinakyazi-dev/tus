@@ -5,7 +5,7 @@ TUS'a hazırlananlar için kişisel çalışma defteri. Her şey telefonda sakla
 ## Özellikler
 
 **İstenenler**
-- **11 ders, konu konu başlıklar** — Temel (Anatomi, Fizyoloji, Biyokimya, Mikrobiyoloji, Patoloji, Farmakoloji) ve Klinik (Dahiliye, Pediatri, Genel Cerrahi, Kadın Doğum, Küçük Stajlar). Konular hazır gelir; eklenebilir, adı değiştirilebilir, silinebilir.
+- **12 ders, ana başlık ve alt başlıklar** — Temel (Anatomi, Histoloji ve Embriyoloji, Fizyoloji, Biyokimya, Mikrobiyoloji, Patoloji, Farmakoloji) ve Klinik (Dahiliye, Pediatri, Genel Cerrahi, Kadın Doğum, Küçük Stajlar). 77 ana başlık altında 853 alt başlık hazır gelir; her alt başlık not, fotoğraf ve tekrar tutulan bir konudur. Konular eklenebilir, adı değiştirilebilir, silinebilir.
 - **Konu sayfası** — fotoğraf çek / galeriden çoklu seç / not yaz. Fotoğraflar tam ekran açılır, iki parmakla yakınlaştırılır, sağa-sola kaydırılır (çift dokun: yakınlaştırmayı sıfırla). Fotoğraflara açıklama eklenebilir, kayıtlar yukarı-aşağı taşınabilir.
 - **Günlük plan** — haftalık şerit, tarih seçimi, görevi ders/konuya bağlama, süre, ilerleme çubuğu.
 - **Kronometre** — günlük hedef halkası, derse göre süre kaydı, bugünkü oturumlar.
@@ -67,7 +67,8 @@ lib/
   models.dart               Ders, konu, not/fotoğraf, plan, oturum, ayar modelleri + tekrar algoritması
   store.dart                Tüm veri ve işlemler (JSON dosyası + fotoğraf klasörü)
   notifications.dart        Tekrar hatırlatmaları ve pomodoro bildirimi
-  tus_data.dart             11 ders ve başlangıç konu listeleri
+  tus_data.dart             12 ders (eski konu adları da, veri taşıma için)
+  tus_curriculum.dart       ana başlık / alt başlık listesi (tool/build_curriculum.py üretir)
   widgets.dart              Ortak yardımcılar
   screens/
     subjects_screen.dart    Ana sayfa: dersler, geri sayım, tekrar kartı

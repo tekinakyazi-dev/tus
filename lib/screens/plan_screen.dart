@@ -426,7 +426,11 @@ class _AddPlanSheetState extends State<_AddPlanSheet> {
                     items: [
                       const DropdownMenuItem<String?>(value: null, child: Text('Konu seçme')),
                       for (final t in sub.topics)
-                        DropdownMenuItem<String?>(value: t.id, child: Text(t.title, overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem<String?>(
+                          value: t.id,
+                          child: Text(t.section == null ? t.title : '${t.title} · ${t.section}',
+                              overflow: TextOverflow.ellipsis),
+                        ),
                     ],
                     onChanged: (v) => setState(() => _topicId = v),
                   ),

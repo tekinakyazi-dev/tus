@@ -81,6 +81,10 @@ class TopicDetailScreen extends StatelessWidget {
               child: PillTag(sub.name, color: color, icon: subjectIcon(sub.id)),
             ),
           const SizedBox(height: 10),
+          if (t.section != null) ...[
+            Text(t.section!, style: tt.bodySmall),
+            const SizedBox(height: 4),
+          ],
           Text(t.title, style: tt.headlineMedium),
           const SizedBox(height: 18),
           _ReviewPanel(topic: t),

@@ -33,7 +33,7 @@ class _SearchScreenState extends State<SearchScreen> {
             break;
           }
         }
-        if (trLower(t.title).contains(q) || snippet != null) results.add((t, snippet ?? ''));
+        if (trLower(t.title).contains(q) || trLower(t.section ?? '').contains(q) || snippet != null) results.add((t, snippet ?? ''));
       }
     }
 
@@ -82,7 +82,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 Text(t.title, style: tt.titleSmall?.copyWith(fontSize: 15)),
                                 const SizedBox(height: 2),
                                 Text(
-                                  snippet.isEmpty ? (sub?.name ?? '') : snippet,
+                                  snippet.isEmpty ? [sub?.name, t.section].whereType<String>().join(' · ') : snippet,
                                   style: tt.bodySmall,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,

@@ -29,6 +29,7 @@ class AppStore extends ChangeNotifier {
   Set<String> extraDays = {}; // kart çalışılan günler
   Map<String, String> earnedBadges = {}; // rozet -> kazanıldığı tarih
   int bestStreak = 0;
+  int curriculum = curriculumVersion; // konu listesinin sürümü (tus_data.dart)
 
   /// Yeni kazanılan rozetler / kullanılan dondurma (arayüz gösterip temizler)
   final List<String> newBadges = [];
@@ -63,6 +64,15 @@ class AppStore extends ChangeNotifier {
     if (!ok) {
       _seed();
       await _save();
+    } else if (curriculum < curriculumVersion) {
+      // Yeni konu listesine geçmeden önce eski dosyanın bir kopyasını sakla.
+      try {
+        await _file.copy('${_file.path}.yedek_konular_v$curriculum');
+      } catch (e) {
+        debugPrint('Yedek alınamadı: $e');
+      }
+      migrateCurriculum();
+      await _save();
     }
     _applyFreezes();
     _checkProgress(announce: false);
@@ -79,16 +89,97 @@ class AppStore extends ChangeNotifier {
   void _seed() {
     subjects = [
       for (final s in tusSeed)
-        Subject(id: s.id, name: s.name, group: s.group, color: s.color, topics: [
-          for (var i = 0; i < s.topics.length; i++) Topic(id: '${s.id}_$i', subjectId: s.id, title: s.topics[i]),
-        ]),
+        Subject(id: s.id, name: s.name, group: s.group, color: s.color, topics: _curriculumTopics(s)),
     ];
     plans = [];
     sessions = [];
+    curriculum = curriculumVersion;
+  }
+
+  /// Bir dersin hazır listesindeki tüm alt başlıklar, ana başlıklarıyla birlikte.
+  static List<Topic> _curriculumTopics(SubjectSeed s) {
+    var n = 0;
+    return [
+      for (final (section, titles) in s.sections)
+        for (final title in titles) Topic(id: '${s.id}_k${n++}', subjectId: s.id, title: title, section: section),
+    ];
+  }
+
+  /// Eski konu listesinden (her derste ~15 hazır konu) ana başlık / alt başlık
+  /// listesine geçiş. Hiçbir not, fotoğraf, tekrar, kart ya da plan silinmez:
+  /// - Kullanıcının hiç dokunmadığı eski hazır konular kaldırılır.
+  /// - İçinde bir şey olan, adı değişmiş ya da kullanıcının eklediği konular
+  ///   ana başlıksız ("Kendi konuların") olarak dersin içinde kalır; adı bir alt
+  ///   başlıkla aynıysa o alt başlığın yerine geçer.
+  /// - Eksik dersler (Histoloji ve Embriyoloji) eklenir.
+  void migrateCurriculum() {
+    final usedIds = <String>{
+      for (final c in flashcards) c.topicId,
+      for (final p in plans)
+        if (p.topicId != null) p.topicId!,
+    };
+    String norm(String x) => x.trim().toLowerCase();
+
+    for (var si = 0; si < tusSeed.length; si++) {
+      final seed = tusSeed[si];
+      var sub = subject(seed.id);
+      if (sub == null) {
+        sub = Subject(id: seed.id, name: seed.name, group: seed.group, color: seed.color);
+        // Hazır sıradaki bir önceki dersin hemen arkasına koy.
+        var at = subjects.length;
+        for (var k = si - 1; k >= 0; k--) {
+          final i = subjects.indexWhere((x) => x.id == tusSeed[k].id);
+          if (i >= 0) {
+            at = i + 1;
+            break;
+          }
+        }
+        subjects.insert(at, sub);
+      }
+      final legacy = legacySeedTopics[seed.id] ?? const <String>[];
+      bool untouchedDefault(Topic t) {
+        final m = RegExp('^${RegExp.escape(seed.id)}_(\\d+)\$').firstMatch(t.id);
+        if (m == null) return false;
+        final i = int.parse(m.group(1)!);
+        return i < legacy.length &&
+            legacy[i] == t.title &&
+            t.section == null &&
+            t.entries.isEmpty &&
+            t.reviews.isEmpty &&
+            t.level == 0 &&
+            !t.starred &&
+            !usedIds.contains(t.id);
+      }
+
+      final kept = sub.topics.where((t) => !untouchedDefault(t)).toList();
+      final ids = {for (final t in kept) t.id};
+      final fresh = <Topic>[];
+      for (final t in _curriculumTopics(seed)) {
+        final same = kept.where((k) => k.section == null && norm(k.title) == norm(t.title)).firstOrNull;
+        if (same != null) {
+          same.section = t.section;
+          kept.remove(same);
+          fresh.add(same);
+        } else {
+          var id = t.id;
+          while (ids.contains(id)) {
+            id = '${id}x';
+          }
+          ids.add(id);
+          fresh.add(Topic(id: id, subjectId: sub.id, title: t.title, section: t.section));
+        }
+      }
+      sub.topics
+        ..clear()
+        ..addAll(fresh)
+        ..addAll(kept);
+    }
+    curriculum = curriculumVersion;
   }
 
   Map<String, dynamic> _toJson() => {
-        'version': 1,
+        'version': 2,
+        'curriculum': curriculum,
         'subjects': subjects.map((e) => e.toJson()).toList(),
         'plans': plans.map((e) => e.toJson()).toList(),
         'sessions': sessions.map((e) => e.toJson()).toList(),
@@ -118,6 +209,7 @@ class AppStore extends ChangeNotifier {
     extraDays = ((j['extraDays'] as List?) ?? []).cast<String>().toSet();
     earnedBadges = ((j['earnedBadges'] as Map?) ?? {}).map((k, v) => MapEntry(k as String, v as String));
     bestStreak = (j['bestStreak'] as int?) ?? 0;
+    curriculum = (j['curriculum'] as int?) ?? 1;
   }
 
   /// Kayıtlar sıraya girer; yarım yazılmış dosya oluşmasın diye önce geçici dosyaya yazılır.
@@ -286,8 +378,15 @@ class AppStore extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------- konular
-  void addTopic(Subject s, String title) {
-    s.topics.add(Topic(id: newId(), subjectId: s.id, title: title));
+  void addTopic(Subject s, String title, {String? section}) {
+    final t = Topic(id: newId(), subjectId: s.id, title: title, section: section);
+    // Ana başlığı verildiyse o başlığın son konusunun arkasına ekle.
+    final last = section == null ? -1 : s.topics.lastIndexWhere((x) => x.section == section);
+    if (last >= 0) {
+      s.topics.insert(last + 1, t);
+    } else {
+      s.topics.add(t);
+    }
     _commit();
   }
 

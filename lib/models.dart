@@ -43,6 +43,7 @@ class Topic {
   final String id;
   final String subjectId;
   String title;
+  String? section; // ana başlık (Excel listesi); null: kullanıcının kendi konusu
   final List<Entry> entries;
   final List<DateTime> reviews; // tekrar geçmişi
   int level; // 0 belirsiz, 1 zayıf, 2 orta, 3 iyi
@@ -52,6 +53,7 @@ class Topic {
     required this.id,
     required this.subjectId,
     required this.title,
+    this.section,
     List<Entry>? entries,
     List<DateTime>? reviews,
     this.level = 0,
@@ -97,6 +99,7 @@ class Topic {
         'id': id,
         'subjectId': subjectId,
         'title': title,
+        if (section != null) 'section': section,
         'entries': entries.map((e) => e.toJson()).toList(),
         'reviews': reviews.map((e) => e.toIso8601String()).toList(),
         'level': level,
@@ -107,6 +110,7 @@ class Topic {
         id: j['id'] as String,
         subjectId: j['subjectId'] as String,
         title: j['title'] as String,
+        section: j['section'] as String?,
         entries: ((j['entries'] as List?) ?? []).map((e) => Entry.fromJson(e as Map<String, dynamic>)).toList(),
         reviews: ((j['reviews'] as List?) ?? []).map((e) => DateTime.parse(e as String)).toList(),
         level: (j['level'] as int?) ?? 0,

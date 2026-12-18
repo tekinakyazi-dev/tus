@@ -9,6 +9,7 @@ const levelColors = <Color>[Color(0xFFB4B4C0), AppColors.red, AppColors.amber, A
 /// Derslerin uyumlu, modern renk paleti (kayıtlı renkten bağımsız).
 Color subjectColor(String? id) => switch (id) {
       'anatomi' => const Color(0xFFF0506E),
+      'histoloji' => const Color(0xFFF59E0B),
       'fizyoloji' => const Color(0xFFFF8A4C),
       'biyokimya' => const Color(0xFFF2A900),
       'mikrobiyoloji' => const Color(0xFF12B886),
@@ -24,6 +25,7 @@ Color subjectColor(String? id) => switch (id) {
 
 IconData subjectIcon(String? id) => switch (id) {
       'anatomi' => Icons.accessibility_new_rounded,
+      'histoloji' => Icons.grain_rounded,
       'fizyoloji' => Icons.monitor_heart_rounded,
       'biyokimya' => Icons.science_rounded,
       'mikrobiyoloji' => Icons.coronavirus_rounded,

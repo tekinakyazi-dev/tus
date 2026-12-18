@@ -1,4 +1,6 @@
-/// TUS'taki 11 ders ve başlangıç konu listeleri.
+import 'tus_curriculum.dart';
+
+/// TUS dersleri. Konular (alt başlıklar) ana başlıklar altında tus_curriculum.dart'tadır.
 /// Uygulama ilk açılışta bunları yükler; kullanıcı konu ekleyip silebilir,
 /// adlarını değiştirebilir.
 class SubjectSeed {
@@ -6,12 +8,34 @@ class SubjectSeed {
   final String name;
   final String group; // 'temel' | 'klinik'
   final int color;
-  final List<String> topics;
-  const SubjectSeed(this.id, this.name, this.group, this.color, this.topics);
+  const SubjectSeed(this.id, this.name, this.group, this.color);
+
+  /// Ana başlık ve alt başlıkları (sıralı).
+  List<(String, List<String>)> get sections => tusCurriculum[id] ?? const [];
 }
 
+/// Konu listesinin sürümü. 2: Excel'deki ana başlık / alt başlık listesi.
+const curriculumVersion = 2;
+
 const tusSeed = <SubjectSeed>[
-  SubjectSeed('anatomi', 'Anatomi', 'temel', 0xFFE11D48, [
+  SubjectSeed('anatomi', 'Anatomi', 'temel', 0xFFE11D48),
+  SubjectSeed('histoloji', 'Histoloji ve Embriyoloji', 'temel', 0xFFF97316),
+  SubjectSeed('fizyoloji', 'Fizyoloji', 'temel', 0xFFEA580C),
+  SubjectSeed('biyokimya', 'Biyokimya', 'temel', 0xFFCA8A04),
+  SubjectSeed('mikrobiyoloji', 'Mikrobiyoloji', 'temel', 0xFF16A34A),
+  SubjectSeed('patoloji', 'Patoloji', 'temel', 0xFF0D9488),
+  SubjectSeed('farmakoloji', 'Farmakoloji', 'temel', 0xFF2563EB),
+  SubjectSeed('dahiliye', 'Dahiliye', 'klinik', 0xFF7C3AED),
+  SubjectSeed('pediatri', 'Pediatri', 'klinik', 0xFFDB2777),
+  SubjectSeed('cerrahi', 'Genel Cerrahi', 'klinik', 0xFF0891B2),
+  SubjectSeed('kadindogum', 'Kadın Doğum', 'klinik', 0xFFC026D3),
+  SubjectSeed('kucukstajlar', 'Küçük Stajlar', 'klinik', 0xFF475569),
+];
+
+/// İlk sürümdeki (curriculumVersion 1) hazır konu adları; eski veriyi taşırken
+/// kullanıcının hiç dokunmadığı hazır konuları tanımak için tutulur.
+const legacySeedTopics = <String, List<String>>{
+  'anatomi': [
     'Anatomiye Giriş ve Terminoloji',
     'Osteoloji (Kemikler)',
     'Artroloji (Eklemler)',
@@ -28,8 +52,8 @@ const tusSeed = <SubjectSeed>[
     'Duyu Organları',
     'Histoloji',
     'Embriyoloji',
-  ]),
-  SubjectSeed('fizyoloji', 'Fizyoloji', 'temel', 0xFFEA580C, [
+  ],
+  'fizyoloji': [
     'Hücre Fizyolojisi',
     'Membran Transportu ve Potansiyeller',
     'Sinir Fizyolojisi',
@@ -46,8 +70,8 @@ const tusSeed = <SubjectSeed>[
     'Merkezi Sinir Sistemi',
     'Duyu Fizyolojisi',
     'Otonom Sinir Sistemi',
-  ]),
-  SubjectSeed('biyokimya', 'Biyokimya', 'temel', 0xFFCA8A04, [
+  ],
+  'biyokimya': [
     'Aminoasitler ve Proteinler',
     'Enzimler',
     'Biyoenerjetik ve ETZ',
@@ -62,8 +86,8 @@ const tusSeed = <SubjectSeed>[
     'Moleküler Biyoloji (DNA-RNA-Protein)',
     'Genetik',
     'Klinik Biyokimya',
-  ]),
-  SubjectSeed('mikrobiyoloji', 'Mikrobiyoloji', 'temel', 0xFF16A34A, [
+  ],
+  'mikrobiyoloji': [
     'Genel Bakteriyoloji',
     'İmmünoloji',
     'Sterilizasyon ve Antimikrobiyaller',
@@ -80,8 +104,8 @@ const tusSeed = <SubjectSeed>[
     'HIV ve Retrovirüsler',
     'Mikoloji',
     'Parazitoloji',
-  ]),
-  SubjectSeed('patoloji', 'Patoloji', 'temel', 0xFF0D9488, [
+  ],
+  'patoloji': [
     'Hücre Hasarı ve Ölümü',
     'İnflamasyon',
     'Doku Onarımı',
@@ -103,8 +127,8 @@ const tusSeed = <SubjectSeed>[
     'Sinir Sistemi',
     'Hematopatoloji',
     'Deri',
-  ]),
-  SubjectSeed('farmakoloji', 'Farmakoloji', 'temel', 0xFF2563EB, [
+  ],
+  'farmakoloji': [
     'Farmakokinetik',
     'Farmakodinamik',
     'Otonom Sinir Sistemi İlaçları',
@@ -120,8 +144,8 @@ const tusSeed = <SubjectSeed>[
     'İmmünomodülatörler',
     'Solunum ve GİS İlaçları',
     'Toksikoloji',
-  ]),
-  SubjectSeed('dahiliye', 'Dahiliye', 'klinik', 0xFF7C3AED, [
+  ],
+  'dahiliye': [
     'Kardiyoloji',
     'Göğüs Hastalıkları',
     'Gastroenteroloji',
@@ -136,8 +160,8 @@ const tusSeed = <SubjectSeed>[
     'Enfeksiyon Hastalıkları',
     'İmmünoloji ve Alerji',
     'Geriatri',
-  ]),
-  SubjectSeed('pediatri', 'Pediatri', 'klinik', 0xFFDB2777, [
+  ],
+  'pediatri': [
     'Büyüme ve Gelişme',
     'Beslenme',
     'Yenidoğan',
@@ -154,8 +178,8 @@ const tusSeed = <SubjectSeed>[
     'Nöroloji',
     'İmmünoloji ve Romatoloji',
     'Acil ve Zehirlenmeler',
-  ]),
-  SubjectSeed('cerrahi', 'Genel Cerrahi', 'klinik', 0xFF0891B2, [
+  ],
+  'cerrahi': [
     'Sıvı-Elektrolit ve Cerrahi Beslenme',
     'Şok',
     'Yara İyileşmesi',
@@ -178,8 +202,8 @@ const tusSeed = <SubjectSeed>[
     'Adrenal',
     'Damar Hastalıkları',
     'Akut Batın',
-  ]),
-  SubjectSeed('kadindogum', 'Kadın Doğum', 'klinik', 0xFFC026D3, [
+  ],
+  'kadindogum': [
     'Üreme Endokrinolojisi ve Menstrüel Siklus',
     'Amenore',
     'İnfertilite',
@@ -199,8 +223,8 @@ const tusSeed = <SubjectSeed>[
     'Over Tümörleri',
     'Vulva ve Vajen Hastalıkları',
     'Gestasyonel Trofoblastik Hastalık',
-  ]),
-  SubjectSeed('kucukstajlar', 'Küçük Stajlar', 'klinik', 0xFF475569, [
+  ],
+  'kucukstajlar': [
     'Nöroloji',
     'Psikiyatri',
     'Göz',
@@ -221,5 +245,5 @@ const tusSeed = <SubjectSeed>[
     'Acil Tıp',
     'Halk Sağlığı',
     'Adli Tıp',
-  ]),
-];
+  ],
+};

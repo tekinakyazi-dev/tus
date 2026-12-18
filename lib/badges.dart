@@ -22,7 +22,7 @@ const badgeCatalog = <BadgeInfo>[
   BadgeInfo('seri100', '100 gün seri', 'Yüz gün aralıksız', Icons.whatshot_rounded, AppColors.red),
   BadgeInfo('tekrar100', '100 tekrar', '100 konu tekrarı yaptı', Icons.replay_rounded, AppColors.green),
   BadgeInfo('tekrar500', '500 tekrar', '500 konu tekrarı yaptı', Icons.replay_circle_filled_rounded, AppColors.teal),
-  BadgeInfo('tumdersler', 'Tam tur', '11 dersin hepsinde tekrar yaptı', Icons.auto_stories_rounded, AppColors.primary),
+  BadgeInfo('tumdersler', 'Tam tur', 'Tüm derslerde tekrar yaptı', Icons.auto_stories_rounded, AppColors.primary),
   BadgeInfo('saat100', '100 saat', 'Toplam 100 saat çalıştı', Icons.schedule_rounded, AppColors.primary),
   BadgeInfo('saat500', '500 saat', 'Toplam 500 saat çalıştı', Icons.hourglass_full_rounded, AppColors.primaryDeep),
   BadgeInfo('kart100', 'Kart ustası', '100 bilgi kartı tekrarı', Icons.style_rounded, AppColors.pink),

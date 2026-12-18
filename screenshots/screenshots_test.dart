@@ -46,6 +46,8 @@ Future<void> _loadFonts() async {
   }
 }
 
+Topic _t(Subject sub, String title) => sub.topics.firstWhere((t) => t.title == title);
+
 void _seedDemo(AppStore s) {
   final now = DateTime.now();
   DateTime ago(int d, [int h = 10]) => DateTime(now.year, now.month, now.day - d, h);
@@ -54,7 +56,7 @@ void _seedDemo(AppStore s) {
   s.settings.dailyGoalMin = 360;
 
   final bio = s.subject('biyokimya')!;
-  bio.topics[8]
+  _t(bio, 'B12 vitamini (Kobalamin)')
     ..reviews.addAll([ago(20), ago(12), ago(3)])
     ..level = 2
     ..starred = true
@@ -62,15 +64,15 @@ void _seedDemo(AppStore s) {
       Entry(id: 'n1', type: 'text', text: 'Yağda eriyen vitaminler: A, D, E, K\nB12 eksikliği → megaloblastik anemi + nörolojik bulgular', createdAt: ago(20)),
       Entry(id: 'n2', type: 'text', text: 'Biotin: karboksilasyon reaksiyonlarının koenzimi (piruvat karboksilaz, asetil-KoA karboksilaz).', createdAt: ago(19)),
     ]);
-  bio.topics[3]
+  _t(bio, 'Glikojen depo hastalıkları')
     ..reviews.addAll([ago(9)])
     ..level = 1
     ..entries.add(Entry(id: 'n3', type: 'text', text: 'Glikojen depo hastalıkları tablosu', createdAt: ago(9)));
-  bio.topics[4]
+  _t(bio, 'Lizozom')
     ..reviews.addAll([ago(14), ago(5)])
     ..level = 3;
-  bio.topics[1].reviews.add(ago(1));
-  bio.topics[6].entries.add(Entry(id: 'n4', type: 'text', text: 'Pürin sentezi', createdAt: ago(16)));
+  _t(bio, 'Zar transport mekanizmaları').reviews.add(ago(1));
+  _t(bio, 'Pürin sentezi ve yıkımı').entries.add(Entry(id: 'n4', type: 'text', text: 'Pürin sentezi', createdAt: ago(16)));
 
   for (final id in ['anatomi', 'fizyoloji', 'patoloji', 'farmakoloji', 'dahiliye', 'pediatri']) {
     final sub = s.subject(id)!;
@@ -90,14 +92,14 @@ void _seedDemo(AppStore s) {
 
   final k = dayKey(now);
   s.plans.addAll([
-    PlanItem(id: 'p1', date: k, title: 'Vitaminler tekrar', subjectId: 'biyokimya', topicId: bio.topics[8].id, done: true),
+    PlanItem(id: 'p1', date: k, title: 'B12 tekrar', subjectId: 'biyokimya', topicId: _t(bio, 'B12 vitamini (Kobalamin)').id, done: true),
     PlanItem(id: 'p2', date: k, title: '100 soru · Patoloji', subjectId: 'patoloji', minutes: 120),
     PlanItem(id: 'p3', date: k, title: 'Deneme analizi', minutes: 45),
     PlanItem(id: 'p4', date: k, title: 'Kardiyoloji video', subjectId: 'dahiliye', minutes: 90),
   ]);
   s.timer.subjectId = 'biyokimya';
   s.earnedBadges.addAll({'seri7': now.toIso8601String(), 'tekrar100': now.toIso8601String()});
-  final vt = bio.topics[8].id;
+  final vt = _t(bio, 'B12 vitamini (Kobalamin)').id;
   s.flashcards.addAll([
     Flashcard(id: 'f1', topicId: vt, front: 'Metilmalonik asit artar, homosistein artar. Hangi vitamin eksik?', back: 'B12 (kobalamin)\nFolat eksikliğinde metilmalonik asit normaldir.'),
     Flashcard(id: 'f2', topicId: vt, front: 'Pellegranın 3 D\'si nedir?', back: 'Dermatit, diyare, demans (B3 / niasin eksikliği)'),
@@ -182,14 +184,14 @@ void main() {
     await File('$demoDir/vitaminler.png').copy('${store.imagesDir.path}/vit.png');
     await File('$demoDir/lizozomal.png').copy('${store.imagesDir.path}/liz.png');
     final bio = store.subject('biyokimya')!;
-    bio.topics[8].entries.insert(0, Entry(id: 'ph1', type: 'photo', image: 'vit.png', text: 'Kendi özet tablom'));
-    bio.topics[4].entries.add(Entry(id: 'ph2', type: 'photo', image: 'liz.png', private: true));
+    _t(bio, 'B12 vitamini (Kobalamin)').entries.insert(0, Entry(id: 'ph1', type: 'photo', image: 'vit.png', text: 'Kendi özet tablom'));
+    _t(bio, 'Lizozom').entries.add(Entry(id: 'ph2', type: 'photo', image: 'liz.png', private: true));
   });
 
   testWidgets('01 ana sayfa', (t) => _shoot(t, '01_ana_sayfa', const HomeShell()));
   testWidgets('02 ana sayfa koyu', (t) => _shoot(t, '02_ana_sayfa_koyu', const HomeShell(), mode: ThemeMode.dark));
   testWidgets('03 konular', (t) => _shoot(t, '03_konular', const TopicsScreen(subjectId: 'biyokimya')));
-  testWidgets('04 konu', (t) => _shoot(t, '04_konu', TopicDetailScreen(topicId: store.subject('biyokimya')!.topics[8].id)));
+  testWidgets('04 konu', (t) => _shoot(t, '04_konu', TopicDetailScreen(topicId: _t(store.subject('biyokimya')!, 'B12 vitamini (Kobalamin)').id)));
   testWidgets('05 bos konu', (t) => _shoot(t, '05_bos_konu', TopicDetailScreen(topicId: store.subject('anatomi')!.topics[1].id)));
   testWidgets('06 plan', (t) => _shoot(t, '06_plan', const HomeShell(initialTab: 2)));
   testWidgets('07 odak', (t) async {
@@ -212,7 +214,7 @@ void main() {
   testWidgets('12 akis', (t) => _shoot(t, '12_akis', const HomeShell(initialTab: 1)));
   testWidgets('13 profil', (t) => _shoot(t, '13_profil', const HomeShell(initialTab: 4)));
   testWidgets('14 giris', (t) => _shoot(t, '14_giris', const AuthScreen(startWithSignUp: true), signedIn: false));
-  testWidgets('15 paylas', (t) => _shoot(t, '15_paylas', ComposeScreen(topic: store.subject('biyokimya')!.topics[8])));
+  testWidgets('15 paylas', (t) => _shoot(t, '15_paylas', ComposeScreen(topic: _t(store.subject('biyokimya')!, 'B12 vitamini (Kobalamin)'))));
   testWidgets('16 akis girissiz', (t) => _shoot(t, '16_akis_girissiz', const HomeShell(initialTab: 1), signedIn: false));
   testWidgets('17 bildirimler', (t) => _shoot(t, '17_bildirimler', const NotificationsScreen()));
   testWidgets('18 siralama', (t) => _shoot(t, '18_siralama', const LeaderboardScreen()));

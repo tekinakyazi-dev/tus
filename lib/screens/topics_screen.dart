@@ -18,6 +18,7 @@ class TopicsScreen extends StatefulWidget {
 
 class _TopicsScreenState extends State<TopicsScreen> {
   int _filter = 0;
+  final Set<String> _open = {}; // açık ana başlıklar
   static const _filters = ['Tümü', 'Uzun süredir', 'Zayıflar önce', 'Yıldızlı', 'Tekrar zamanı'];
 
   @override
@@ -42,6 +43,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
     }
 
     final total = sub.topics.length;
+    final sections = sub.topics.map((t) => t.section).whereType<String>().toSet().length;
     final reviewed = sub.topics.where((t) => t.reviewCount > 0).length;
     final photos = sub.topics.fold<int>(0, (a, t) => a + t.photoCount);
     final pct = total == 0 ? 0.0 : reviewed / total;
@@ -69,7 +71,11 @@ class _TopicsScreenState extends State<TopicsScreen> {
                   children: [
                     Text(sub.name, style: tt.headlineMedium),
                     const SizedBox(height: 2),
-                    Text('$total konu · $photos fotoğraf', style: tt.bodySmall),
+                    Text(
+                        sections > 0
+                            ? '$sections ana başlık · $total konu · $photos fotoğraf'
+                            : '$total konu · $photos fotoğraf',
+                        style: tt.bodySmall),
                   ],
                 ),
               ),
@@ -109,11 +115,55 @@ class _TopicsScreenState extends State<TopicsScreen> {
                       : 'Henüz konu yok',
               text: _filter == 3 ? 'Önemli konuları yıldızla, burada topla.' : null,
             ),
-          for (final t in list)
-            _TopicCard(topic: t, onLongPress: () => _topicMenu(context, s, t)),
+          if (_filter == 0)
+            ..._grouped(context, s, sub, list, color)
+          else
+            for (final t in list)
+              _TopicCard(topic: t, showSection: true, onLongPress: () => _topicMenu(context, s, t)),
         ],
       ),
     );
+  }
+
+  /// Konular ana başlıklar altında, açılıp kapanan gruplar hâlinde.
+  /// Ana başlığı olmayan (kullanıcının kendi eklediği) konular en üstte durur.
+  List<Widget> _grouped(BuildContext context, AppStore s, Subject sub, List<Topic> list, Color color) {
+    final own = list.where((t) => t.section == null).toList();
+    final groups = <String, List<Topic>>{};
+    for (final t in list) {
+      if (t.section != null) groups.putIfAbsent(t.section!, () => []).add(t);
+    }
+    return [
+      if (own.isNotEmpty && groups.isNotEmpty)
+        const SectionTitle('Kendi konuların'),
+      for (final t in own) _TopicCard(topic: t, onLongPress: () => _topicMenu(context, s, t)),
+      if (own.isNotEmpty && groups.isNotEmpty) const SizedBox(height: 8),
+      for (final e in groups.entries) ...[
+        _SectionHeader(
+          title: e.key,
+          topics: e.value,
+          color: color,
+          open: _open.contains(e.key),
+          onTap: () => setState(() => _open.contains(e.key) ? _open.remove(e.key) : _open.add(e.key)),
+          onAdd: () async {
+            final title = await askText(context, title: 'Yeni alt başlık', hint: e.key, ok: 'Ekle');
+            if (title != null) {
+              s.addTopic(sub, title, section: e.key);
+              setState(() => _open.add(e.key));
+            }
+          },
+        ),
+        if (_open.contains(e.key))
+          Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: Column(
+              children: [
+                for (final t in e.value) _TopicCard(topic: t, onLongPress: () => _topicMenu(context, s, t)),
+              ],
+            ),
+          ),
+      ],
+    ];
   }
 
   void _topicMenu(BuildContext context, AppStore s, Topic t) {
@@ -158,10 +208,88 @@ class _TopicsScreenState extends State<TopicsScreen> {
   }
 }
 
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.title,
+    required this.topics,
+    required this.color,
+    required this.open,
+    required this.onTap,
+    required this.onAdd,
+  });
+  final String title;
+  final List<Topic> topics;
+  final Color color;
+  final bool open;
+  final VoidCallback onTap;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final tt = Theme.of(context).textTheme;
+    final reviewed = topics.where((t) => t.reviewCount > 0).length;
+    final due = topics.where((t) => t.isDue).length;
+    final notes = topics.fold<int>(0, (a, t) => a + t.entries.length);
+    final meta = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.muted);
+
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+      onTap: onTap,
+      child: Row(
+        children: [
+          AnimatedRotation(
+            turns: open ? .25 : 0,
+            duration: const Duration(milliseconds: 180),
+            child: Icon(Icons.chevron_right_rounded, color: color),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: tt.titleSmall?.copyWith(fontSize: 15)),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SoftBar(value: topics.isEmpty ? 0 : reviewed / topics.length, color: color, height: 5),
+                    ),
+                    const SizedBox(width: 10),
+                    Text('$reviewed/${topics.length}', style: meta),
+                    if (notes > 0) ...[
+                      const SizedBox(width: 10),
+                      Icon(Icons.notes_rounded, size: 14, color: p.muted),
+                      const SizedBox(width: 3),
+                      Text('$notes', style: meta),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (due > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: PillTag('$due tekrar', color: AppColors.orange),
+            ),
+          IconButton(
+            tooltip: 'Alt başlık ekle',
+            onPressed: onAdd,
+            icon: Icon(Icons.add_rounded, color: p.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _TopicCard extends StatelessWidget {
-  const _TopicCard({required this.topic, required this.onLongPress});
+  const _TopicCard({required this.topic, required this.onLongPress, this.showSection = false});
   final Topic topic;
   final VoidCallback onLongPress;
+  final bool showSection;
 
   @override
   Widget build(BuildContext context) {
@@ -191,6 +319,10 @@ class _TopicCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(t.title, style: tt.titleSmall?.copyWith(fontSize: 15)),
+                if (showSection && t.section != null) ...[
+                  const SizedBox(height: 2),
+                  Text(t.section!, style: meta, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
                 const SizedBox(height: 4),
                 Row(
                   children: [
