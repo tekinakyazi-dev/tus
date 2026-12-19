@@ -89,6 +89,11 @@ jobs:
       - name: APK derle
         run: flutter build apk --release
 
+      - name: İmzayı göster
+        run: |
+          AS=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$AS" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -i "SHA-256"
+
       - name: APK'yı yükle
         uses: actions/upload-artifact@v4
         with:
