@@ -288,7 +288,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   Expanded(
                     child: Text(
                       'Bu içerik bana ait ya da paylaşma iznim var. TUS kitabı, soru bankası veya kurs '
-                      'materyalinden izinsiz sayfa/tablo paylaşmıyorum. Paylaşımın tüm sorumluluğu bana aittir.',
+                      'materyalinden izinsiz sayfa/tablo paylaşmıyorum. İçerikte hasta adı, yüzü, dosya numarası '
+                      'gibi kimliği belli eden bilgi yok. Paylaşımın tüm sorumluluğu bana aittir.',
                       style: tt.bodyMedium?.copyWith(fontSize: 13.5, height: 1.45),
                     ),
                   ),

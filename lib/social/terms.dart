@@ -98,8 +98,13 @@ const privacySections = <TermsSection>[
   ),
   TermsSection(
     'Hangi veriler işlenmez?',
-    'Defterine eklediğin ama paylaşmadığın notlar ve fotoğraflar, planların ve tekrar geçmişin yalnızca '
-        'telefonunda kalır; sunucuya gönderilmez. Uygulamada reklam, analitik ya da konum takibi yoktur.',
+    'Defterine eklediğin ama paylaşmadığın notlar ve fotoğraflar, planların, tekrar geçmişin, bilgi '
+        'kartların, soru ve deneme kayıtların, tahmini puanların ve günün soruları yalnızca telefonunda kalır; '
+        'sunucuya gönderilmez. Uygulamada reklam, analitik ya da konum takibi yoktur.\n\n'
+        'Yedekle ve geri yükle ile oluşturduğun yedek dosyası sana aittir; nereye kaydedeceğine ya da kime '
+        'göndereceğine sen karar verirsin. Telefonunun Google yedeği açıksa Android, defter dosyanı (fotoğraflar '
+        'hariç) senin Google hesabına yedekler; bu yedek Google\'ın kendi koşullarına tabidir ve bize ulaşmaz. '
+        'İstemezsen telefonunun Ayarlar › Google › Yedekleme bölümünden kapatabilirsin.',
   ),
   TermsSection(
     'Neden ve hangi hukuki sebeple işlenir?',

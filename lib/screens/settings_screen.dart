@@ -218,6 +218,12 @@ class SettingsScreen extends StatelessWidget {
               trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
               onTap: () => push(context, const TermsScreen(privacy: true)),
             ),
+            ListTile(
+              leading: const IconBadge(Icons.code_rounded, color: AppColors.violet, size: 36),
+              title: const Text('Açık kaynak lisansları'),
+              trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+              onTap: () => showLicensePage(context: context, applicationName: 'TUS Defterim'),
+            ),
           ]),
           const SizedBox(height: 28),
           Text(
