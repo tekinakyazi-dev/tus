@@ -34,7 +34,7 @@ if kts.exists():
             "        create(\"release\") {\n"
             "            val tusKeyFile = rootProject.file(\"key.properties\")\n"
             "            if (tusKeyFile.exists()) {\n"
-            "                val tusKeys = java.util.Properties()\n"
+            "                val tusKeys = Properties()\n"
             "                tusKeyFile.inputStream().use { tusKeys.load(it) }\n"
             "                keyAlias = tusKeys.getProperty(\"keyAlias\")\n"
             "                keyPassword = tusKeys.getProperty(\"keyPassword\")\n"
@@ -45,6 +45,8 @@ if kts.exists():
             "    }"
         )
         s = re.sub(r"(\nandroid\s*\{)", lambda m: m.group(1) + block, s, count=1)
+        # "java" android bloğunun içinde Java eklentisine çözülür; sınıfı dosyanın başında içe aktar.
+        s = "import java.util.Properties\n\n" + s
         s, n = re.subn(
             r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
             'signingConfig = if (rootProject.file("key.properties").exists()) signingConfigs.getByName("release") '
