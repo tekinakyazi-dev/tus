@@ -512,11 +512,13 @@ class _NavButton extends StatelessWidget {
             children: [
               icon,
               const SizedBox(height: 3),
-              Text(item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  softWrap: false,
-                  style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: c)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(item.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: c)),
+              ),
             ],
           ),
         ),

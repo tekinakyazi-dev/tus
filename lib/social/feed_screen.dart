@@ -98,7 +98,7 @@ class _FeedScreenState extends State<FeedScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
             children: const [
-              PageHeader(title: 'Akış'),
+              PageHeader(title: 'Topluluk'),
               SignInPrompt(
                 title: 'TUS arkadaşlarınla bağlan',
                 text: 'Takip ettiklerinin paylaştığı tabloları ve notları gör, beğen, yorum yap, '
@@ -115,7 +115,7 @@ class _FeedScreenState extends State<FeedScreen> {
           bottom: false,
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(20, 8, 20, 120),
-            child: Column(children: [PageHeader(title: 'Akış'), TermsGate()]),
+            child: Column(children: [PageHeader(title: 'Topluluk'), TermsGate()]),
           ),
         ),
       );
@@ -143,7 +143,7 @@ class _FeedScreenState extends State<FeedScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: PageHeader(
-                    title: 'Akış',
+                    title: 'Topluluk',
                     actions: [
                       RoundIconButton(Icons.person_search_rounded,
                           tooltip: 'Kişi ara', onTap: () => push(context, const UserSearchScreen())),
@@ -164,6 +164,14 @@ class _FeedScreenState extends State<FeedScreen> {
                           _load();
                         }
                       }),
+                      Tooltip(
+                        message: 'Profilim',
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => push(context, UserProfileScreen(userId: svc.uid!)),
+                          child: Avatar(name: svc.me!.username, url: svc.me!.avatarUrl, size: 44),
+                        ),
+                      ),
                     ],
                   ),
                 ),

@@ -193,7 +193,7 @@ void main() {
   testWidgets('03 konular', (t) => _shoot(t, '03_konular', const TopicsScreen(subjectId: 'biyokimya')));
   testWidgets('04 konu', (t) => _shoot(t, '04_konu', TopicDetailScreen(topicId: _t(store.subject('biyokimya')!, 'B12 vitamini (Kobalamin)').id)));
   testWidgets('05 bos konu', (t) => _shoot(t, '05_bos_konu', TopicDetailScreen(topicId: store.subject('anatomi')!.topics[1].id)));
-  testWidgets('06 plan', (t) => _shoot(t, '06_plan', const HomeShell(initialTab: 2)));
+  testWidgets('06 plan', (t) => _shoot(t, '06_plan', const HomeShell(initialTab: 1)));
   testWidgets('07 odak', (t) async {
     store.timer
       ..pomodoro = true
@@ -201,21 +201,21 @@ void main() {
       ..running = true
       ..accumulated = 0
       ..startedAt = DateTime.now().subtract(const Duration(minutes: 31, seconds: 48));
-    await _shoot(t, '07_odak', const HomeShell(initialTab: 3));
+    await _shoot(t, '07_odak', const HomeShell(initialTab: 2));
     store.timer
       ..running = false
       ..startedAt = null
       ..pomodoro = false;
   });
-  testWidgets('08 odak koyu', (t) => _shoot(t, '08_odak_koyu', const HomeShell(initialTab: 3), mode: ThemeMode.dark));
+  testWidgets('08 odak koyu', (t) => _shoot(t, '08_odak_koyu', const HomeShell(initialTab: 2), mode: ThemeMode.dark));
   testWidgets('09 istatistik', (t) => _shoot(t, '09_istatistik', const StatsScreen(standalone: true)));
   testWidgets('10 tekrar', (t) => _shoot(t, '10_tekrar', const ReviewScreen()));
   testWidgets('11 ayarlar', (t) => _shoot(t, '11_ayarlar', const SettingsScreen()));
-  testWidgets('12 akis', (t) => _shoot(t, '12_akis', const HomeShell(initialTab: 1)));
-  testWidgets('13 profil', (t) => _shoot(t, '13_profil', const HomeShell(initialTab: 4)));
+  testWidgets('12 topluluk', (t) => _shoot(t, '12_topluluk', const HomeShell(initialTab: 4)));
+  testWidgets('13 gelisim', (t) => _shoot(t, '13_gelisim', const HomeShell(initialTab: 3)));
   testWidgets('14 giris', (t) => _shoot(t, '14_giris', const AuthScreen(startWithSignUp: true), signedIn: false));
   testWidgets('15 paylas', (t) => _shoot(t, '15_paylas', ComposeScreen(topic: _t(store.subject('biyokimya')!, 'B12 vitamini (Kobalamin)'))));
-  testWidgets('16 akis girissiz', (t) => _shoot(t, '16_akis_girissiz', const HomeShell(initialTab: 1), signedIn: false));
+  testWidgets('16 akis girissiz', (t) => _shoot(t, '16_topluluk_girissiz', const HomeShell(initialTab: 4), signedIn: false));
   testWidgets('17 bildirimler', (t) => _shoot(t, '17_bildirimler', const NotificationsScreen()));
   testWidgets('18 siralama', (t) => _shoot(t, '18_siralama', const LeaderboardScreen()));
   testWidgets('19 gizli profil', (t) => _shoot(t, '19_gizli_profil', const UserProfileScreen(userId: 'ahmet')));

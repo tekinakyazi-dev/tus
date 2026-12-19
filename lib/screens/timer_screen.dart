@@ -6,7 +6,6 @@ import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
-import 'questions_screen.dart';
 
 class TimerScreen extends StatelessWidget {
   const TimerScreen({super.key});
@@ -184,36 +183,6 @@ class TimerScreen extends StatelessWidget {
             ValueListenableBuilder<int>(
               valueListenable: s.tick,
               builder: (context, _, __) => _GoalCard(store: s),
-            ),
-            const SizedBox(height: 12),
-            AppCard(
-              onTap: () => push(context, const QuestionsScreen()),
-              padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-              child: Row(
-                children: [
-                  const IconBadge(Icons.quiz_rounded, color: AppColors.violet, size: 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Soru takibi', style: tt.titleSmall),
-                        Text(
-                          s.questionsOn(today) == 0
-                              ? 'Bugün soru kaydı yok'
-                              : 'Bugün ${s.questionsOn(today)} soru çözdün',
-                          style: tt.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  TextButton.icon(
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Ekle'),
-                    onPressed: () => showQuizEditor(context, subjectId: tm.subjectId),
-                  ),
-                ],
-              ),
             ),
             SectionTitle(
               'Bugünkü çalışmalar',

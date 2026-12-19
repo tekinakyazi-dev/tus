@@ -201,3 +201,42 @@ class _DailyScreenState extends State<DailyScreen> {
     );
   }
 }
+
+/// Plan sekmesindeki "Günün soruları" kartı.
+class DailyBanner extends StatelessWidget {
+  const DailyBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppStore>();
+    final tt = Theme.of(context).textTheme;
+    final items = s.dailyItems();
+    if (items.isEmpty) return const SizedBox.shrink();
+    final done = items.where(s.isDailyDone).length;
+    final finished = done >= items.length;
+    return AppCard(
+      margin: const EdgeInsets.only(top: 12),
+      onTap: () => push(context, const DailyScreen()),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          IconBadge(finished ? Icons.task_alt_rounded : Icons.lightbulb_rounded,
+              color: finished ? AppColors.green : AppColors.amber, size: 48),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(finished ? 'Günün soruları bitti' : 'Günün soruları · $done/${items.length}', style: tt.titleMedium),
+                const SizedBox(height: 2),
+                Text(finished ? 'Yarın yeni sorular gelir' : 'Kendi kartlarından ve notlarından',
+                    style: tt.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: context.pal.muted),
+        ],
+      ),
+    );
+  }
+}

@@ -12,9 +12,9 @@ import 'badge_widgets.dart';
 import 'home_widget_sync.dart';
 import 'notifications.dart';
 import 'social/feed_screen.dart';
-import 'social/profile_screen.dart';
 import 'social/social_service.dart';
 import 'screens/plan_screen.dart';
+import 'screens/stats_screen.dart';
 import 'screens/subjects_screen.dart';
 import 'screens/timer_screen.dart';
 import 'screens/topic_detail_screen.dart';
@@ -205,17 +205,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       extendBody: true,
       body: IndexedStack(
         index: _tab,
-        children: const [SubjectsScreen(), FeedScreen(), PlanScreen(), TimerScreen(), ProfileTab()],
+        children: const [SubjectsScreen(), PlanScreen(), TimerScreen(), StatsScreen(), FeedScreen()],
       ),
       bottomNavigationBar: FloatingNavBar(
         index: _tab,
         onTap: (i) => setState(() => _tab = i),
         items: [
           NavItem(Icons.auto_stories_outlined, Icons.auto_stories_rounded, 'Dersler', badge: dueCount),
-          NavItem(Icons.dynamic_feed_outlined, Icons.dynamic_feed_rounded, 'Akış', badge: socialBadge),
           const NavItem(Icons.event_note_outlined, Icons.event_note_rounded, 'Plan'),
           NavItem(Icons.timer_outlined, Icons.timer_rounded, 'Odak', dot: running),
-          const NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
+          const NavItem(Icons.insights_outlined, Icons.insights_rounded, 'Gelişim'),
+          NavItem(Icons.groups_outlined, Icons.groups_rounded, 'Topluluk', badge: socialBadge),
         ],
       ),
     );

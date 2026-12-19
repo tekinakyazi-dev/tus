@@ -7,6 +7,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'exams_screen.dart';
 import 'questions_screen.dart';
 import 'topic_detail_screen.dart';
 import '../badge_widgets.dart';
@@ -46,7 +47,7 @@ class StatsScreen extends StatelessWidget {
           children: [
             PageHeader(
               subtitle: 'Son 7 günde ${fmtDur(weekTotal)}',
-              title: 'İstatistik',
+              title: 'Gelişim',
               actions: [
                 RoundIconButton(Icons.ios_share_rounded,
                     tooltip: 'Haftamı paylaş', onTap: () => push(context, const ShareCardScreen())),
@@ -66,6 +67,58 @@ class StatsScreen extends StatelessWidget {
                 _StatTile(Icons.replay_rounded, AppColors.green, '$totalReviews', 'toplam tekrar'),
                 _StatTile(Icons.photo_library_rounded, AppColors.pink, '$totalPhotos', 'fotoğraf'),
               ],
+            ),
+            const SectionTitle('Soru ve deneme'),
+            AppCard(
+              onTap: () => push(context, const QuestionsScreen()),
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  const IconBadge(Icons.quiz_rounded, color: AppColors.violet, size: 44),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Soru takibi', style: tt.titleMedium),
+                        Text(
+                          s.totalQuestions == 0
+                              ? 'Derslere göre doğru oranı ve tahmini puan'
+                              : '${s.totalQuestions} soru çözüldü · tahmini puan ve zayıf konular',
+                          style: tt.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: p.muted),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            AppCard(
+              onTap: () => push(context, const ExamListScreen()),
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  const IconBadge(Icons.assignment_rounded, color: AppColors.primary, size: 44),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Çözdüğüm denemeler', style: tt.titleMedium),
+                        Text(
+                          s.quizLogs.any((q) => q.isExam)
+                              ? 'Son deneme neti ${fmtNet((s.quizLogs.where((q) => q.isExam).toList()..sort((a, b) => a.date.compareTo(b.date))).last.net)} · ders ders netler'
+                              : 'Tarih, ders ders netler ve tekrar edilecek konular',
+                          style: tt.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: p.muted),
+                ],
+              ),
             ),
             const SectionTitle('Haftalık çalışma'),
             AppCard(
@@ -114,32 +167,6 @@ class StatsScreen extends StatelessWidget {
                       ),
                   ],
                 ),
-              ),
-            ),
-            const SectionTitle('Soru takibi'),
-            AppCard(
-              onTap: () => push(context, const QuestionsScreen()),
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  const IconBadge(Icons.quiz_rounded, color: AppColors.violet, size: 44),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${s.totalQuestions} soru çözüldü', style: tt.titleMedium),
-                        Text(
-                          s.quizLogs.any((q) => q.isExam)
-                              ? 'Son deneme neti ${fmtNet((s.quizLogs.where((q) => q.isExam).toList()..sort((a, b) => a.date.compareTo(b.date))).last.net)}'
-                              : 'Derslere göre doğru oranı ve deneme netleri',
-                          style: tt.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: p.muted),
-                ],
               ),
             ),
             SectionTitle('Dersler',

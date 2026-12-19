@@ -7,6 +7,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'daily_screen.dart';
 import 'topic_detail_screen.dart';
 
 class PlanScreen extends StatefulWidget {
@@ -75,6 +76,7 @@ class _PlanScreenState extends State<PlanScreen> {
               },
               child: _WeekStrip(selected: _day, onSelect: (d) => setState(() => _day = d)),
             ),
+            if (isToday) const DailyBanner(),
             const SizedBox(height: 22),
             Row(
               children: [
