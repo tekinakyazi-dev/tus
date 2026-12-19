@@ -36,7 +36,7 @@ jobs:
 
       - name: İmza anahtarı
         env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_PASSWORD: deneme-sifresi
         run: |
           if [ -n "$KEYSTORE_PASSWORD" ]; then
             openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in tool/upload-keystore.jks.enc \
@@ -77,7 +77,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Ekran görüntülerini 'ekran-goruntuleri' dalına koy
-        if: github.event_name != 'pull_request' && steps.shots.outcome == 'success'
+        if: false
         run: |
           rm -rf /tmp/shots && cp -r screenshots/goldens /tmp/shots
           cd /tmp/shots
@@ -97,7 +97,7 @@ jobs:
 
       - name: Telefondan indirilecek sürüm oluştur
         # Geçici anahtarla imzalanmış APK önceki sürümün üstüne kurulmaz; sürüm sayfasına konmaz.
-        if: github.event_name != 'pull_request' && env.IMZA_OK == '1'
+        if: false
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
