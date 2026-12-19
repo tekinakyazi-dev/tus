@@ -164,7 +164,9 @@ class _CardEditorState extends State<_CardEditor> {
                   IconButton(
                     tooltip: 'Kartı sil',
                     icon: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
-                    onPressed: () {
+                    onPressed: () async {
+                      final ok = await confirmDialog(context, 'Kart silinsin mi?', 'Bu işlem geri alınamaz.');
+                      if (!ok || !context.mounted) return;
                       s.deleteCard(widget.card!);
                       Navigator.pop(context);
                     },

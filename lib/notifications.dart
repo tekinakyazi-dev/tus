@@ -11,7 +11,7 @@ import 'store.dart';
 class Notif {
   static final _p = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
-  static const _reviewBase = 100; // 100..106: önümüzdeki 7 günün hatırlatmaları
+  static const _reviewBase = 100; // 100..113: önümüzdeki 14 günün hatırlatmaları
   static const _pomodoroId = 900;
 
   static const _reviewDetails = NotificationDetails(
@@ -83,40 +83,66 @@ class Notif {
   /// Telefonun saat dilimi ne olursa olsun, yerel saati kesin bir ana çevirir.
   static tz.TZDateTime _at(DateTime local) => tz.TZDateTime.from(local, tz.UTC);
 
-  /// Önümüzdeki 7 gün için, her gün seçilen saatte en uzun süredir
-  /// bakılmayan konudan bir hatırlatma kurar. Tekrar yapılınca yeniden kurulur.
+  /// Kaç günlük hatırlatma önceden kurulur. Uygulama her açıldığında ve her
+  /// tekrarda yeniden kurulur; uzun süre açılmasa da iki hafta boyunca hatırlatır.
+  static const reviewDays = 14;
+
+  /// Her gün seçilen saatte bir hatırlatma kurar: o gün tekrar zamanı gelen konu
+  /// sayısı ve en uzun süredir bakılmayan konu. Hatırlatacak bir şey yoksa o gün
+  /// bildirim gelmez.
   static Future<void> scheduleReviews(AppStore s) async {
     if (!_ready) return;
     try {
-      for (var i = 0; i < 7; i++) {
+      for (var i = 0; i < reviewDays; i++) {
         await _p.cancel(id: _reviewBase + i);
       }
       if (!s.settings.notifOn) return;
-      final stale = s.staleTopics();
-      if (stale.isEmpty) return;
-
-      final now = DateTime.now();
-      var first = DateTime(now.year, now.month, now.day, s.settings.notifHour, s.settings.notifMinute);
-      if (!first.isAfter(now)) first = DateTime(first.year, first.month, first.day + 1, first.hour, first.minute);
-
-      for (var i = 0; i < 7; i++) {
-        final t = stale[i % stale.length];
-        final when = DateTime(first.year, first.month, first.day + i, first.hour, first.minute);
-        final days = (t.daysSince ?? 0) + daysBetween(now, when);
-        final sub = s.subject(t.subjectId)?.name ?? '';
+      for (final r in reviewPlan(s, DateTime.now())) {
         await _p.zonedSchedule(
-          id: _reviewBase + i,
-          title: 'Uzun süredir tekrar etmiyorsunuz',
-          body: '$sub › ${t.title} — $days gündür bakmadın. Bir göz atmaya ne dersin?',
-          scheduledDate: _at(when),
+          id: _reviewBase + r.index,
+          title: r.title,
+          body: r.body,
+          scheduledDate: _at(r.when),
           notificationDetails: _reviewDetails,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: t.id,
+          payload: r.topicId,
         );
       }
     } catch (e) {
       debugPrint('Hatırlatmalar kurulamadı: $e');
     }
+  }
+
+  /// Önümüzdeki günlerin hatırlatma metinleri (test edilebilsin diye ayrı).
+  static List<ReviewReminder> reviewPlan(AppStore s, DateTime now) {
+    final out = <ReviewReminder>[];
+    final stale = s.staleTopics();
+    final withContent = s.allTopics.where((t) => t.nextDue != null).toList();
+    if (withContent.isEmpty) return out;
+
+    var first = DateTime(now.year, now.month, now.day, s.settings.notifHour, s.settings.notifMinute);
+    if (!first.isAfter(now)) first = DateTime(first.year, first.month, first.day + 1, first.hour, first.minute);
+
+    for (var i = 0; i < reviewDays; i++) {
+      final when = DateTime(first.year, first.month, first.day + i, first.hour, first.minute);
+      final day = dateOnly(when);
+      final due = withContent.where((t) => !t.nextDue!.isAfter(day)).toList()
+        ..sort((a, b) => a.nextDue!.compareTo(b.nextDue!));
+      String name(Topic t) => '${s.subject(t.subjectId)?.name ?? ''} › ${t.title}';
+      final st = stale.isEmpty ? null : stale[i % stale.length];
+      if (due.isNotEmpty) {
+        final pick = st ?? due.first;
+        final body = st != null
+            ? 'En uzun süredir bakmadığın: ${name(st)} (${(st.daysSince ?? 0) + daysBetween(now, when)} gün).'
+            : 'Sırada: ${name(pick)}.';
+        out.add(ReviewReminder(i, when, 'Bugün ${due.length} konunun tekrar zamanı', body, pick.id));
+      } else if (st != null) {
+        final days = (st.daysSince ?? 0) + daysBetween(now, when);
+        out.add(ReviewReminder(i, when, 'Uzun süredir tekrar etmiyorsunuz',
+            '${name(st)} — $days gündür bakmadın. Bir göz atmaya ne dersin?', st.id));
+      }
+    }
+    return out;
   }
 
   static Future<void> schedulePomodoro(DateTime at, String title, String body) async {
@@ -157,4 +183,13 @@ class Notif {
       debugPrint('Bildirim gösterilemedi: $e');
     }
   }
+}
+
+class ReviewReminder {
+  const ReviewReminder(this.index, this.when, this.title, this.body, this.topicId);
+  final int index;
+  final DateTime when;
+  final String title;
+  final String body;
+  final String topicId;
 }

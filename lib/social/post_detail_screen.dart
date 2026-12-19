@@ -62,7 +62,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     try {
       await _svc.addComment(widget.post.id, text);
       _c.clear();
-      FocusScope.of(context).unfocus();
+      if (mounted) FocusScope.of(context).unfocus();
       await _load();
     } catch (e) {
       if (mounted) snack(context, socialError(e));

@@ -1,6 +1,7 @@
 // Ekran görüntüleri için sunucusuz, sahte verili sosyal servis.
 import 'package:tus_defterim/social/social_models.dart';
 import 'package:tus_defterim/social/social_service.dart';
+import 'package:tus_defterim/social/terms.dart';
 import 'package:tus_defterim/store.dart';
 
 class DemoSocial extends SocialService {
@@ -21,18 +22,18 @@ class DemoSocial extends SocialService {
     followers: 128,
     following: 96,
     posts: 24,
-    termsVersion: 1,
+    termsVersion: kTermsVersion,
     faculty: 'Selçuk Üniversitesi',
     serverBadges: ['kurucu', 'davetci'],
     streak: 8,
   );
 
   static const others = <Profile>[
-    Profile(id: 'elif', username: 'elif_tus', fullName: 'Elif Demir', school: 'Hacettepe Tıp', followers: 412, following: 180, posts: 61, termsVersion: 1),
-    Profile(id: 'mert', username: 'mert.dr', fullName: 'Mert Yılmaz', school: 'Ege Tıp', followers: 233, following: 201, posts: 38, termsVersion: 1),
-    Profile(id: 'ahmet', username: 'ahmet.k', fullName: 'Ahmet Kara', school: 'Ankara Tıp', bio: 'Pediatri yolcusu', followers: 87, following: 90, posts: 12, termsVersion: 1),
-    Profile(id: 'selin', username: 'selin.md', fullName: 'Selin Aydın', school: 'Selçuk Tıp', followers: 150, following: 141, posts: 19, termsVersion: 1),
-    Profile(id: 'burak', username: 'burak_tus27', fullName: 'Burak Öz', school: 'Gazi Tıp', followers: 64, following: 70, posts: 7, termsVersion: 1),
+    Profile(id: 'elif', username: 'elif_tus', fullName: 'Elif Demir', school: 'Hacettepe Tıp', followers: 412, following: 180, posts: 61, termsVersion: kTermsVersion),
+    Profile(id: 'mert', username: 'mert.dr', fullName: 'Mert Yılmaz', school: 'Ege Tıp', followers: 233, following: 201, posts: 38, termsVersion: kTermsVersion),
+    Profile(id: 'ahmet', username: 'ahmet.k', fullName: 'Ahmet Kara', school: 'Ankara Tıp', bio: 'Pediatri yolcusu', followers: 87, following: 90, posts: 12, termsVersion: kTermsVersion),
+    Profile(id: 'selin', username: 'selin.md', fullName: 'Selin Aydın', school: 'Selçuk Tıp', followers: 150, following: 141, posts: 19, termsVersion: kTermsVersion),
+    Profile(id: 'burak', username: 'burak_tus27', fullName: 'Burak Öz', school: 'Gazi Tıp', followers: 64, following: 70, posts: 7, termsVersion: kTermsVersion),
   ];
 
   Profile _p(String id) => id == 'me' ? meProfile : others.firstWhere((p) => p.id == id);

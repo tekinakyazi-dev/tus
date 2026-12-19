@@ -181,6 +181,7 @@ class TopicDetailScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final picker = ImagePicker();
     List<XFile> files;
+    store.setPendingPhotoTopic(t.id);
     try {
       if (camera) {
         final f = await picker.pickImage(source: ImageSource.camera, imageQuality: 85, maxWidth: 2400);
@@ -189,11 +190,18 @@ class TopicDetailScreen extends StatelessWidget {
         files = await picker.pickMultiImage(imageQuality: 85, maxWidth: 2400);
       }
     } catch (e) {
+      store.setPendingPhotoTopic(null);
       messenger.showSnackBar(const SnackBar(content: Text('Fotoğraf alınamadı. Kamera/galeri iznini kontrol et.')));
       return;
     }
+    store.setPendingPhotoTopic(null);
     if (files.isEmpty) return;
-    await store.addPhotos(t, files);
+    try {
+      await store.addPhotos(t, files);
+    } catch (e) {
+      messenger.showSnackBar(const SnackBar(content: Text('Fotoğraf kaydedilemedi. Telefonda yer olduğundan emin ol.')));
+      return;
+    }
     messenger.showSnackBar(SnackBar(content: Text('${files.length} fotoğraf eklendi')));
   }
 }
@@ -592,8 +600,45 @@ class _NoteEditorState extends State<NoteEditor> {
     super.dispose();
   }
 
+  bool get _dirty => _c.text.trim() != widget.initial.trim();
+
+  /// Geri tuşunda yazılanlar sessizce kaybolmasın.
+  Future<void> _onBack() async {
+    final r = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Değişiklikler kaydedilsin mi?'),
+        content: const Text('Yazdıkların henüz kaydedilmedi.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, 'discard'), child: const Text('Kaydetme')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(c, 'save'),
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || r == null) return;
+    Navigator.pop(context, r == 'save' ? _c.text.trim() : null);
+  }
+
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _c,
+      builder: (context, child) => PopScope<String>(
+        canPop: !_dirty,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _onBack();
+        },
+        child: child!,
+      ),
+      child: _scaffold(context),
+    );
+  }
+
+  Widget _scaffold(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),

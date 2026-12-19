@@ -6,6 +6,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'questions_screen.dart';
 
 class TimerScreen extends StatelessWidget {
   const TimerScreen({super.key});
@@ -153,7 +154,18 @@ class TimerScreen extends StatelessWidget {
                         tooltip: 'Bitir ve kaydet',
                         onTap: s.timerIdle
                             ? null
-                            : () {
+                            : () async {
+                                // Kronometre açık unutulduysa saatlerce süre sorgusuz kaydedilmesin.
+                                if (s.timerElapsed > 10 * 3600) {
+                                  final ok = await confirmDialog(
+                                    context,
+                                    '${fmtDur(s.timerElapsed)} kaydedilsin mi?',
+                                    'Kronometre çok uzun süredir açık, kapatmayı unutmuş olabilirsin. '
+                                        'Doğru değilse vazgeçip sıfırla, sonra süreyi elle ekle.',
+                                    ok: 'Kaydet',
+                                  );
+                                  if (!ok || !context.mounted) return;
+                                }
                                 final sec = s.timerFinish();
                                 snack(context, sec > 0 ? '${fmtDur(sec)} kaydedildi' : 'Çok kısa, kaydedilmedi');
                               },
@@ -172,6 +184,36 @@ class TimerScreen extends StatelessWidget {
             ValueListenableBuilder<int>(
               valueListenable: s.tick,
               builder: (context, _, __) => _GoalCard(store: s),
+            ),
+            const SizedBox(height: 12),
+            AppCard(
+              onTap: () => push(context, const QuestionsScreen()),
+              padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+              child: Row(
+                children: [
+                  const IconBadge(Icons.quiz_rounded, color: AppColors.violet, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Soru takibi', style: tt.titleSmall),
+                        Text(
+                          s.questionsOn(today) == 0
+                              ? 'Bugün soru kaydı yok'
+                              : 'Bugün ${s.questionsOn(today)} soru çözdün',
+                          style: tt.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Ekle'),
+                    onPressed: () => showQuizEditor(context, subjectId: tm.subjectId),
+                  ),
+                ],
+              ),
             ),
             SectionTitle(
               'Bugünkü çalışmalar',
@@ -205,7 +247,12 @@ class TimerScreen extends StatelessWidget {
                           color: AppColors.red,
                           child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
                         ),
-                        onDismissed: (_) => s.deleteSession(sessions[i]),
+                        onDismissed: (_) {
+                          final removed = sessions[i];
+                          s.deleteSession(removed);
+                          snack(context, 'Kayıt silindi',
+                              action: SnackBarAction(label: 'Geri al', onPressed: () => s.restoreSession(removed)));
+                        },
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
                           child: Row(
@@ -344,6 +391,7 @@ class _ManualSessionDialog extends StatefulWidget {
 class _ManualSessionDialogState extends State<_ManualSessionDialog> {
   final _min = TextEditingController();
   String? _subjectId;
+  String? _error;
 
   @override
   void dispose() {
@@ -378,7 +426,10 @@ class _ManualSessionDialogState extends State<_ManualSessionDialog> {
             controller: _min,
             autofocus: true,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(hintText: 'Süre', suffixText: 'dk'),
+            decoration: InputDecoration(hintText: 'Süre', suffixText: 'dk', errorText: _error),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
           ),
         ],
       ),
@@ -389,6 +440,10 @@ class _ManualSessionDialogState extends State<_ManualSessionDialog> {
           onPressed: () {
             final m = int.tryParse(_min.text.trim());
             if (m == null || m <= 0) return;
+            if (m > 16 * 60) {
+              setState(() => _error = 'Tek seferde en fazla 16 saat (960 dk) eklenebilir');
+              return;
+            }
             widget.store.addManualSession(m, _subjectId);
             Navigator.pop(context);
           },

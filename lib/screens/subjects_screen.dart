@@ -7,6 +7,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'backup_screen.dart';
 import 'review_screen.dart';
 import 'search_screen.dart';
 import 'settings_screen.dart';
@@ -49,6 +50,7 @@ class SubjectsScreen extends StatelessWidget {
             const _HeroCard(),
             const SizedBox(height: 12),
             const _ReviewBanner(),
+            if (backupOverdue(s)) const _BackupBanner(),
             SectionTitle('Temel Bilimler', trailingText: '${temel.length} ders'),
             _SubjectGrid(subjects: temel),
             SectionTitle('Klinik Bilimler', trailingText: '${klinik.length} ders'),
@@ -179,11 +181,44 @@ class _ReviewBanner extends StatelessWidget {
                 Text(
                   due.isEmpty && cardsDue == 0
                       ? 'Bugün tekrar yok'
-                      : [if (due.isNotEmpty) '${due.length} konu', if (cardsDue > 0) '$cardsDue kart'].join(' · ') + ' bekliyor',
+                      : '${[if (due.isNotEmpty) '${due.length} konu', if (cardsDue > 0) '$cardsDue kart'].join(' · ')} bekliyor',
                   style: tt.titleMedium,
                 ),
                 const SizedBox(height: 2),
                 Text(sub, style: tt.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: context.pal.muted),
+        ],
+      ),
+    );
+  }
+}
+
+class _BackupBanner extends StatelessWidget {
+  const _BackupBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.read<AppStore>();
+    final tt = Theme.of(context).textTheme;
+    return AppCard(
+      margin: const EdgeInsets.only(top: 12),
+      onTap: () => push(context, const BackupScreen()),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          const IconBadge(Icons.backup_rounded, color: AppColors.primary, size: 48),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Notlarını yedekle', style: tt.titleMedium),
+                const SizedBox(height: 2),
+                Text('${lastBackupText(s)}. Telefon değişirse notların gitmesin.',
+                    style: tt.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
               ],
             ),
           ),

@@ -215,6 +215,7 @@ class Settings {
   int breakMin;
   String? examDate; // yyyy-MM-dd
   int themeMode; // 0 sistem, 1 açık, 2 koyu
+  String? lastBackup; // son yedeğin alındığı an (ISO)
 
   Settings({
     this.notifOn = false,
@@ -226,6 +227,7 @@ class Settings {
     this.breakMin = 10,
     this.examDate,
     this.themeMode = 0,
+    this.lastBackup,
   });
 
   Map<String, dynamic> toJson() => {
@@ -238,6 +240,7 @@ class Settings {
         'breakMin': breakMin,
         'examDate': examDate,
         'themeMode': themeMode,
+        'lastBackup': lastBackup,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
@@ -250,6 +253,7 @@ class Settings {
         breakMin: (j['breakMin'] as int?) ?? 10,
         examDate: j['examDate'] as String?,
         themeMode: (j['themeMode'] as int?) ?? 0,
+        lastBackup: j['lastBackup'] as String?,
       );
 }
 
@@ -356,4 +360,65 @@ class Flashcard {
         reviews: (j['reviews'] as int?) ?? 0,
         createdAt: j['createdAt'] == null ? null : DateTime.parse(j['createdAt'] as String),
       );
+}
+
+/// Soru çözümü ya da deneme sınavı kaydı.
+class QuizLog {
+  final String id;
+  final DateTime date;
+  final String kind; // 'soru' | 'deneme'
+  final String? subjectId; // null: karışık / deneme
+  final String label; // ör. deneme adı ya da kaynak
+  final int correct;
+  final int wrong;
+  final int blank;
+
+  QuizLog({
+    required this.id,
+    required this.date,
+    this.kind = 'soru',
+    this.subjectId,
+    this.label = '',
+    this.correct = 0,
+    this.wrong = 0,
+    this.blank = 0,
+  });
+
+  bool get isExam => kind == 'deneme';
+  int get total => correct + wrong + blank;
+
+  /// TUS hesabı: 4 yanlış 1 doğruyu götürür.
+  double get net => correct - wrong / 4;
+
+  /// Cevaplananlar içinde doğru oranı (0-1).
+  double get accuracy => correct + wrong == 0 ? 0 : correct / (correct + wrong);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'date': date.toIso8601String(),
+        'kind': kind,
+        'subjectId': subjectId,
+        'label': label,
+        'correct': correct,
+        'wrong': wrong,
+        'blank': blank,
+      };
+
+  factory QuizLog.fromJson(Map<String, dynamic> j) => QuizLog(
+        id: j['id'] as String,
+        date: DateTime.parse(j['date'] as String),
+        kind: (j['kind'] as String?) ?? 'soru',
+        subjectId: j['subjectId'] as String?,
+        label: (j['label'] as String?) ?? '',
+        correct: (j['correct'] as int?) ?? 0,
+        wrong: (j['wrong'] as int?) ?? 0,
+        blank: (j['blank'] as int?) ?? 0,
+      );
+}
+
+/// TUS netini okunaklı yazar (ör. 87,25).
+String fmtNet(double v) {
+  final s = v.toStringAsFixed(2);
+  final t = s.endsWith('.00') ? s.substring(0, s.length - 3) : (s.endsWith('0') ? s.substring(0, s.length - 1) : s);
+  return t.replaceAll('.', ',');
 }

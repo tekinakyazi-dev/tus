@@ -7,6 +7,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'questions_screen.dart';
 import 'topic_detail_screen.dart';
 import '../badge_widgets.dart';
 import '../social/share_card.dart';
@@ -113,6 +114,32 @@ class StatsScreen extends StatelessWidget {
                       ),
                   ],
                 ),
+              ),
+            ),
+            const SectionTitle('Soru takibi'),
+            AppCard(
+              onTap: () => push(context, const QuestionsScreen()),
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  const IconBadge(Icons.quiz_rounded, color: AppColors.violet, size: 44),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${s.totalQuestions} soru çözüldü', style: tt.titleMedium),
+                        Text(
+                          s.quizLogs.any((q) => q.isExam)
+                              ? 'Son deneme neti ${fmtNet((s.quizLogs.where((q) => q.isExam).toList()..sort((a, b) => a.date.compareTo(b.date))).last.net)}'
+                              : 'Derslere göre doğru oranı ve deneme netleri',
+                          style: tt.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: p.muted),
+                ],
               ),
             ),
             SectionTitle('Dersler',

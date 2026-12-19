@@ -20,6 +20,8 @@ TUS'a hazırlananlar için kişisel çalışma defteri. Her şey telefonda sakla
 - **Elle süre ekleme** (kütüphanede telefonsuz çalışılan süre için).
 - **İstatistik** — gün serisi, son 7 gün grafiği, ders bazında süre ve kapsam yüzdesi, zayıf konular.
 - **Sınav geri sayımı**, açık/koyu tema.
+- **Soru takibi** — soru setleri (ders, doğru/yanlış/boş) ve denemeler; derslere göre son 30 günün doğru oranı, deneme netleri (net = doğru − yanlış ÷ 4) ve net grafiği. Soru kaydı olan gün seriye sayılır.
+- **Yedekle ve geri yükle** — tüm defter (notlar, fotoğraflar, plan, süreler, soru kayıtları, kartlar, ayarlar) tek bir zip dosyasına yazılır; telefona kaydedilir ya da Drive/e-postayla paylaşılır. Yeni telefonda aynı dosyadan geri yüklenir. 30 günden uzun süredir yedek alınmadıysa ana sayfada hatırlatılır.
 
 ## Sosyal özellikler (Supabase)
 
@@ -66,6 +68,7 @@ lib/
   main.dart                 Uygulama, tema, alt menü
   models.dart               Ders, konu, not/fotoğraf, plan, oturum, ayar modelleri + tekrar algoritması
   store.dart                Tüm veri ve işlemler (JSON dosyası + fotoğraf klasörü)
+  backup.dart               Yedek zip'i yazma / okuma (ayrı iş parçacığında)
   notifications.dart        Tekrar hatırlatmaları ve pomodoro bildirimi
   tus_data.dart             12 ders (eski konu adları da, veri taşıma için)
   tus_curriculum.dart       ana başlık / alt başlık listesi (tool/build_curriculum.py üretir)
@@ -79,11 +82,15 @@ lib/
     plan_screen.dart        Günlük plan
     timer_screen.dart       Kronometre ve pomodoro
     stats_screen.dart       İstatistik
+    questions_screen.dart   Soru ve deneme takibi
+    backup_screen.dart      Yedekle ve geri yükle
     settings_screen.dart    Ayarlar
 ```
 
 ## Notlar
 
-- Veriler `uygulama klasörü/tus_data.json`, fotoğraflar `tus_images/` içinde durur. Dosya bozulursa silinmez, `.bozuk_...` adıyla yedeklenir.
-- Tekrar hatırlatmaları önümüzdeki 7 gün için kurulur ve uygulama her açıldığında / bir konu tekrar edildiğinde yenilenir.
+- Veriler `uygulama klasörü/tus_data.json`, fotoğraflar `tus_images/` içinde durur. Her sağlam açılışta `tus_data.json.son_iyi` kopyası alınır. Dosya bozulursa silinmez, `.bozuk_...` adıyla saklanır ve uygulama son sağlam kopyadan açılır (kullanıcıya haber verilir).
+- Yedekten geri yüklemeden önce mevcut dosyanın `.ice_aktarma_oncesi_...` kopyası alınır; telefondaki fotoğraflar silinmez.
+- Kamera açıkken Android uygulamayı kapatırsa, çekilen fotoğraf bir sonraki açılışta konusuna eklenir.
+- Tekrar hatırlatmaları önümüzdeki 14 gün için kurulur (o gün tekrar zamanı gelen konu sayısı + en uzun süredir bakılmayan konu) ve uygulama her açıldığında / bir konu tekrar edildiğinde yenilenir.
 - Android 14+'da "tam zamanlı alarm" izni kapalıysa pomodoro bildirimi birkaç dakika gecikebilir; Ayarlar › Uygulamalar › TUS Defterim › Alarmlar ve hatırlatıcılar'dan açılabilir.

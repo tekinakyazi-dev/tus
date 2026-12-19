@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import '../social/terms_screen.dart';
+import 'backup_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -48,11 +49,21 @@ class SettingsScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
         children: [
           const PageHeader(title: 'Ayarlar'),
+          group('Verilerin', [
+            ListTile(
+              leading: IconBadge(Icons.backup_rounded,
+                  color: backupOverdue(s) ? AppColors.orange : AppColors.green, size: 36),
+              title: const Text('Yedekle ve geri yükle'),
+              subtitle: Text(lastBackupText(s)),
+              trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+              onTap: () => push(context, const BackupScreen()),
+            ),
+          ]),
           group('Bildirimler', [
             SwitchListTile(
               secondary: const IconBadge(Icons.notifications_active_rounded, color: AppColors.orange, size: 36),
               title: const Text('Tekrar hatırlatmaları'),
-              subtitle: const Text('Uzun süredir bakmadığın konudan günde bir bildirim'),
+              subtitle: const Text('Tekrar zamanı gelen ve uzun süredir bakmadığın konular için günde bir bildirim'),
               value: st.notifOn,
               onChanged: (v) async {
                 final messenger = ScaffoldMessenger.of(context);
@@ -211,7 +222,7 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 28),
           Text(
             'Tüm notların ve fotoğrafların yalnızca bu telefonda saklanır, internet gerekmez. '
-            'Uygulamayı silersen veriler de silinir.',
+            'Uygulamayı silersen veriler de silinir; bu yüzden ara ara yedek al.',
             style: tt.bodySmall?.copyWith(height: 1.5),
             textAlign: TextAlign.center,
           ),

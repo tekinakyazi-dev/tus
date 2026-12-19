@@ -44,11 +44,13 @@ Future<void> main() async {
   final social = SocialService();
   try {
     await SocialService.initialize();
-    await social.start();
+    // Ağ yavaşsa açılış beklemesin: profil ve sayaçlar arka planda gelir.
+    unawaited(social.start().then((_) => social.syncStudy(store)).catchError((Object e) {
+      debugPrint('Sosyal özellikler başlatılamadı: $e');
+    }));
   } catch (e) {
     debugPrint('Sosyal özellikler başlatılamadı: $e');
   }
-  social.syncStudy(store);
 
   runApp(MultiProvider(
     providers: [
@@ -106,6 +108,30 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _beat = Timer.periodic(const Duration(seconds: 60), (_) => _heartbeat(force: true));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startupChecks());
+  }
+
+  /// Açılışta: veri dosyası geri yüklendiyse haber ver; kamera açıkken kapanan
+  /// uygulamanın fotoğraflarını konusuna ekle.
+  Future<void> _startupChecks() async {
+    if (!mounted) return;
+    final s = context.read<AppStore>();
+    final notice = s.loadNotice;
+    if (notice != null) {
+      s.loadNotice = null;
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Veri dosyası'),
+          content: Text(notice),
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Tamam'))],
+        ),
+      );
+    }
+    final n = await s.recoverLostPhotos();
+    if (n > 0 && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$n fotoğraf kurtarıldı ve konusuna eklendi.')));
+    }
   }
 
   @override

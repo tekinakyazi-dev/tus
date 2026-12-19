@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'backup.dart';
 import 'models.dart';
 import 'notifications.dart';
 import 'tus_data.dart';
@@ -30,6 +30,11 @@ class AppStore extends ChangeNotifier {
   Map<String, String> earnedBadges = {}; // rozet -> kazanıldığı tarih
   int bestStreak = 0;
   int curriculum = curriculumVersion; // konu listesinin sürümü (tus_data.dart)
+  List<QuizLog> quizLogs = []; // soru çözümü ve deneme kayıtları
+  String? pendingPhotoTopic; // kamera/galeri açıkken uygulama kapanırsa fotoğrafın gideceği konu
+
+  /// Açılışta kullanıcıya bir kez gösterilecek uyarı (ör. veri dosyası geri yüklendi).
+  String? loadNotice;
 
   /// Yeni kazanılan rozetler / kullanılan dondurma (arayüz gösterip temizler)
   final List<String> newBadges = [];
@@ -51,32 +56,72 @@ class AppStore extends ChangeNotifier {
     _file = File('${docs.path}/tus_data.json');
 
     var ok = false;
+    var fromMain = false;
     if (await _file.exists()) {
-      try {
-        _fromJson(jsonDecode(await _file.readAsString()) as Map<String, dynamic>);
-        ok = subjects.isNotEmpty;
-      } catch (e) {
-        debugPrint('Veri okunamadı: $e');
-        // Bozuk dosyayı silmeden yedekle
-        await _file.copy('${_file.path}.bozuk_${DateTime.now().millisecondsSinceEpoch}');
+      ok = await _tryLoad(_file);
+      fromMain = ok;
+      if (!ok) {
+        // Bozuk dosyayı silmeden yedekle, sonra son sağlam kopyalardan dönmeyi dene.
+        final broken = '${_file.path}.bozuk_${DateTime.now().millisecondsSinceEpoch}';
+        try {
+          await _file.copy(broken);
+        } catch (e) {
+          debugPrint('Bozuk dosya yedeklenemedi: $e');
+        }
+        for (final alt in [File('${_file.path}.tmp'), File('${_file.path}.son_iyi')]) {
+          if (await alt.exists() && await _tryLoad(alt)) {
+            ok = true;
+            loadNotice = 'Veri dosyası okunamadı, son sağlam kopyadan geri yüklendi. '
+                'Son birkaç değişiklik eksik olabilir.';
+            break;
+          }
+        }
+        if (!ok) {
+          loadNotice = 'Veri dosyası okunamadı. Bozuk dosya silinmedi, telefonda saklanıyor. '
+              'Yedeğin varsa Ayarlar › Yedekle ve geri yükle bölümünden geri dönebilirsin.';
+        }
       }
     }
     if (!ok) {
       _seed();
       await _save();
-    } else if (curriculum < curriculumVersion) {
-      // Yeni konu listesine geçmeden önce eski dosyanın bir kopyasını sakla.
-      try {
-        await _file.copy('${_file.path}.yedek_konular_v$curriculum');
-      } catch (e) {
-        debugPrint('Yedek alınamadı: $e');
+    } else {
+      if (curriculum < curriculumVersion) {
+        // Yeni konu listesine geçmeden önce eski dosyanın bir kopyasını sakla.
+        try {
+          await _file.copy('${_file.path}.yedek_konular_v$curriculum');
+        } catch (e) {
+          debugPrint('Yedek alınamadı: $e');
+        }
+        migrateCurriculum();
+        await _save();
+      } else if (!fromMain) {
+        await _save();
       }
-      migrateCurriculum();
-      await _save();
+      // Sağlam açılan dosyanın bir kopyası: ana dosya bozulursa buradan dönülür.
+      if (fromMain) {
+        try {
+          await _saving;
+          await _file.copy('${_file.path}.son_iyi');
+        } catch (e) {
+          debugPrint('Sağlam kopya alınamadı: $e');
+        }
+      }
     }
     _applyFreezes();
     _checkProgress(announce: false);
     if (ticker) _ticker = Timer.periodic(const Duration(seconds: 1), _onTick);
+  }
+
+  /// Dosyayı okur; okunamaz ya da ders listesi boşsa false döner.
+  Future<bool> _tryLoad(File f) async {
+    try {
+      _fromJson(jsonDecode(await f.readAsString()) as Map<String, dynamic>);
+      return subjects.isNotEmpty;
+    } catch (e) {
+      debugPrint('Veri okunamadı (${f.path}): $e');
+      return false;
+    }
   }
 
   @override
@@ -192,6 +237,8 @@ class AppStore extends ChangeNotifier {
         'extraDays': extraDays.toList(),
         'earnedBadges': earnedBadges,
         'bestStreak': bestStreak,
+        'quizLogs': quizLogs.map((e) => e.toJson()).toList(),
+        if (pendingPhotoTopic != null) 'pendingPhotoTopic': pendingPhotoTopic,
       };
 
   void _fromJson(Map<String, dynamic> j) {
@@ -210,6 +257,8 @@ class AppStore extends ChangeNotifier {
     earnedBadges = ((j['earnedBadges'] as Map?) ?? {}).map((k, v) => MapEntry(k as String, v as String));
     bestStreak = (j['bestStreak'] as int?) ?? 0;
     curriculum = (j['curriculum'] as int?) ?? 1;
+    quizLogs = list('quizLogs').map(QuizLog.fromJson).toList();
+    pendingPhotoTopic = j['pendingPhotoTopic'] as String?;
   }
 
   /// Kayıtlar sıraya girer; yarım yazılmış dosya oluşmasın diye önce geçici dosyaya yazılır.
@@ -241,11 +290,89 @@ class AppStore extends ChangeNotifier {
     onCommit?.call(this);
   }
 
+  // ---------------------------------------------------------------- yedekleme
+  /// Tüm defteri (notlar, fotoğraflar, plan, süreler, kartlar) tek bir zip dosyasına yazar.
+  /// Dosyanın yolunu ve içindeki fotoğraf sayısını döner.
+  Future<(String, int)> exportBackup({Directory? tempDir}) async {
+    await _save();
+    final tmp = tempDir ?? await getTemporaryDirectory();
+    final d = DateTime.now();
+    final stamp = '${dayKey(d)}_${d.hour.toString().padLeft(2, '0')}${d.minute.toString().padLeft(2, '0')}';
+    final out = '${tmp.path}/TUS-Defterim-yedek-$stamp.zip';
+    final photos = await Backup.create(
+      dataFile: _file.path,
+      images: imagesDir.path,
+      outPath: out,
+      info: {
+        'uygulama': 'TUS Defterim',
+        'olusturma': d.toIso8601String(),
+        'konu': allTopics.where((t) => t.entries.isNotEmpty).length,
+        'fotograf': totalPhotos,
+      },
+    );
+    return (out, photos);
+  }
+
+  /// Yedek zip'ini okur ve bu telefondaki verinin yerine koyar. Önce mevcut
+  /// veri dosyasının bir kopyası alınır; mevcut fotoğraflar silinmez.
+  /// Geri yüklenen not/fotoğraf sayısını döner.
+  Future<int> importBackup(String zipPath, {Directory? tempDir}) async {
+    final tmp = tempDir ?? await getTemporaryDirectory();
+    final work = Directory('${tmp.path}/ice_aktar_${DateTime.now().millisecondsSinceEpoch}');
+    try {
+      final data = await Backup.extract(zipPath: zipPath, workDir: work.path);
+      final map = jsonDecode(data) as Map<String, dynamic>;
+      // Önce ayrı bir kopyada dene: dosya bozuksa mevcut veriye hiç dokunulmaz.
+      final probe = AppStore();
+      try {
+        probe._fromJson(map);
+        if (probe.subjects.isEmpty) throw const FormatException('Yedekte ders bulunamadı.');
+      } finally {
+        probe.dispose();
+      }
+
+      await _saving;
+      if (await _file.exists()) {
+        await _file.copy('${_file.path}.ice_aktarma_oncesi_${DateTime.now().millisecondsSinceEpoch}');
+      }
+      final src = Directory('${work.path}/${Backup.imagesDir}');
+      if (await src.exists()) {
+        await for (final f in src.list()) {
+          if (f is! File) continue;
+          final target = File('${imagesDir.path}/${f.uri.pathSegments.last}');
+          if (!await target.exists()) await f.copy(target.path);
+        }
+      }
+
+      final hadTicker = _ticker != null;
+      _ticker?.cancel();
+      _ticker = null;
+      Notif.cancelPomodoro();
+      _fromJson(map);
+      timer = TimerData();
+      pendingPhotoTopic = null;
+      newBadges.clear();
+      if (curriculum < curriculumVersion) migrateCurriculum();
+      _applyFreezes();
+      freezeUsedNotice = false;
+      _checkProgress(announce: false);
+      _commit(reschedule: true);
+      if (hadTicker) _ticker = Timer.periodic(const Duration(seconds: 1), _onTick);
+      await _saving;
+      return allTopics.fold<int>(0, (a, t) => a + t.entries.length);
+    } finally {
+      try {
+        if (await work.exists()) await work.delete(recursive: true);
+      } catch (_) {}
+    }
+  }
+
   // ---------------------------------------------------------------- seri ve rozetler
   Set<String> _activeDays() => {
         for (final x in sessions) dayKey(x.start),
         for (final t in allTopics)
           for (final r in t.reviews) dayKey(r),
+        for (final q in quizLogs) dayKey(q.date),
         ...extraDays,
         ...frozenDays,
       };
@@ -458,6 +585,37 @@ class AppStore extends ChangeNotifier {
     _commit(reschedule: true);
   }
 
+  /// Kamera ya da galeri açılmadan önce çağrılır: Android uygulamayı bu sırada
+  /// kapatırsa fotoğraf açılışta bu konuya eklenir.
+  void setPendingPhotoTopic(String? id) {
+    if (pendingPhotoTopic == id) return;
+    pendingPhotoTopic = id;
+    _save();
+  }
+
+  /// Android'de kamera açıkken kapanan uygulamanın kaybolan fotoğraflarını
+  /// geri alır. Eklenen fotoğraf sayısını döner.
+  Future<int> recoverLostPhotos() async {
+    final id = pendingPhotoTopic;
+    if (id == null) return 0;
+    var n = 0;
+    try {
+      if (Platform.isAndroid) {
+        final r = await ImagePicker().retrieveLostData();
+        final files = r.files ?? const <XFile>[];
+        final t = topic(id);
+        if (!r.isEmpty && files.isNotEmpty && t != null) {
+          await addPhotos(t, files);
+          n = files.length;
+        }
+      }
+    } catch (e) {
+      debugPrint('Kaybolan fotoğraflar alınamadı: $e');
+    }
+    setPendingPhotoTopic(null);
+    return n;
+  }
+
   /// Paylaşımdan gelen fotoğrafı deftere ekler.
   Future<void> addPhotoBytes(Topic t, Uint8List bytes, {String ext = '.jpg', String caption = ''}) async {
     final name = '${newId()}$ext';
@@ -642,7 +800,9 @@ class AppStore extends ChangeNotifier {
 
   void _completePhase() {
     if (timer.phase == 'work') {
-      _addSession(pomodoroTarget, timer.subjectId);
+      // Uygulama kapalıyken bittiyse oturumu gerçekte çalışılan saate yaz.
+      final began = timer.startedAt?.subtract(Duration(seconds: timer.accumulated));
+      _addSession(pomodoroTarget, timer.subjectId, start: began);
       timer.phase = 'break';
     } else {
       timer.phase = 'work';
@@ -654,10 +814,13 @@ class AppStore extends ChangeNotifier {
     _commit();
   }
 
-  void _addSession(int sec, String? subjectId) {
+  @visibleForTesting
+  void completePhaseForTest() => _completePhase();
+
+  void _addSession(int sec, String? subjectId, {DateTime? start}) {
     sessions.add(Session(
       id: newId(),
-      start: DateTime.now().subtract(Duration(seconds: sec)),
+      start: start ?? DateTime.now().subtract(Duration(seconds: sec)),
       seconds: sec,
       subjectId: subjectId,
     ));
@@ -672,6 +835,35 @@ class AppStore extends ChangeNotifier {
     sessions.remove(s);
     _commit();
   }
+
+  void restoreSession(Session s) {
+    if (!sessions.contains(s)) sessions.add(s);
+    _commit();
+  }
+
+  // ---------------------------------------------------------------- soru ve deneme
+  void addQuiz(QuizLog q) {
+    quizLogs.add(q);
+    _commit();
+  }
+
+  void deleteQuiz(QuizLog q) {
+    quizLogs.remove(q);
+    _commit();
+  }
+
+  void restoreQuiz(QuizLog q) {
+    if (!quizLogs.contains(q)) quizLogs.add(q);
+    _commit();
+  }
+
+  /// Bir gündeki çözülen soru sayısı (denemeler dahil).
+  int questionsOn(DateTime d) {
+    final k = dayKey(d);
+    return quizLogs.where((q) => dayKey(q.date) == k).fold<int>(0, (a, q) => a + q.total);
+  }
+
+  int get totalQuestions => quizLogs.fold<int>(0, (a, q) => a + q.total);
 
   int secondsOn(DateTime d) {
     final k = dayKey(d);
