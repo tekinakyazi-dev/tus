@@ -10,6 +10,7 @@ import '../ui.dart';
 import '../widgets.dart';
 import '../social/compose_screen.dart';
 import 'cards_screen.dart';
+import 'questions_screen.dart';
 
 class TopicDetailScreen extends StatelessWidget {
   const TopicDetailScreen({super.key, required this.topicId});
@@ -89,6 +90,7 @@ class TopicDetailScreen extends StatelessWidget {
           const SizedBox(height: 18),
           _ReviewPanel(topic: t),
           TopicCardsSection(topic: t),
+          _TopicQuestions(topic: t),
           SectionTitle('Notlar ve fotoğraflar', trailingText: t.entries.isEmpty ? null : '${t.entries.length}'),
           if (t.entries.isNotEmpty)
             Padding(
@@ -203,6 +205,54 @@ class TopicDetailScreen extends StatelessWidget {
       return;
     }
     messenger.showSnackBar(SnackBar(content: Text('${files.length} fotoğraf eklendi')));
+  }
+}
+
+/// Bu alt başlığa bağlı soru kayıtlarının özeti.
+class _TopicQuestions extends StatelessWidget {
+  const _TopicQuestions({required this.topic});
+  final Topic topic;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppStore>();
+    final tt = Theme.of(context).textTheme;
+    final (n, c, w) = s.topicQuestionStats(topic.id);
+    final acc = c + w == 0 ? null : c / (c + w);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(
+          'Soru çözümü',
+          trailing: TextButton.icon(
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Kayıt ekle'),
+            onPressed: () => showQuizEditor(context, subjectId: topic.subjectId, topicId: topic.id),
+          ),
+        ),
+        AppCard(
+          padding: const EdgeInsets.all(16),
+          onTap: () => showQuizEditor(context, subjectId: topic.subjectId, topicId: topic.id),
+          child: Row(
+            children: [
+              IconBadge(Icons.quiz_rounded,
+                  color: acc == null ? AppColors.violet : (acc < 0.6 ? AppColors.red : AppColors.green), size: 44),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  n == 0
+                      ? 'Bu alt başlıkta çözdüğün soruları kaydet; doğru oranın düşükse "Zayıf alt başlıklar" listesine girer.'
+                      : acc == null
+                          ? '$n soru (hepsi boş)'
+                          : '$n soru · %${(acc * 100).round()} doğru',
+                  style: n == 0 ? tt.bodySmall?.copyWith(height: 1.5) : tt.titleMedium,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 

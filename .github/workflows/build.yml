@@ -34,6 +34,22 @@ jobs:
           python3 tool/ci_setup.py
           grep -n "compileSdk\|Desugar" android/app/build.gradle*
 
+      - name: İmza anahtarı
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_PASSWORD" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in tool/upload-keystore.jks.enc \
+              -out android/app/upload.jks -pass env:KEYSTORE_PASSWORD
+            printf 'storeFile=upload.jks\nstorePassword=%s\nkeyAlias=upload\nkeyPassword=%s\n' \
+              "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
+            echo "IMZA=Sabit imzalı: eski sürümün üstüne kurulur, notların yerinde kalır." >> "$GITHUB_ENV"
+            echo "IMZA_OK=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::KEYSTORE_PASSWORD gizli değeri yok; APK geçici anahtarla imzalanır, sürüm sayfası oluşturulmaz."
+            echo "IMZA=Geçici imzalı: önceki sürümün üstüne kurulmaz." >> "$GITHUB_ENV"
+          fi
+
       - name: Paketleri indir
         run: flutter pub get
 
@@ -80,10 +96,11 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Telefondan indirilecek sürüm oluştur
-        if: github.event_name != 'pull_request'
+        # Geçici anahtarla imzalanmış APK önceki sürümün üstüne kurulmaz; sürüm sayfasına konmaz.
+        if: github.event_name != 'pull_request' && env.IMZA_OK == '1'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: TUS Defterim (derleme ${{ github.run_number }})
-          body: Telefonuna app-release.apk dosyasını indirip kur.
+          body: "Telefonuna app-release.apk dosyasını indirip kur. ${{ env.IMZA }}"
           files: build/app/outputs/flutter-apk/app-release.apk

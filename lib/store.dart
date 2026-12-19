@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -32,6 +33,8 @@ class AppStore extends ChangeNotifier {
   int curriculum = curriculumVersion; // konu listesinin sürümü (tus_data.dart)
   List<QuizLog> quizLogs = []; // soru çözümü ve deneme kayıtları
   String? pendingPhotoTopic; // kamera/galeri açıkken uygulama kapanırsa fotoğrafın gideceği konu
+  String? dailyDay; // günün sorularının günü
+  List<String> dailyDone = []; // bugün cevaplanan günün soruları
 
   /// Açılışta kullanıcıya bir kez gösterilecek uyarı (ör. veri dosyası geri yüklendi).
   String? loadNotice;
@@ -239,6 +242,8 @@ class AppStore extends ChangeNotifier {
         'bestStreak': bestStreak,
         'quizLogs': quizLogs.map((e) => e.toJson()).toList(),
         if (pendingPhotoTopic != null) 'pendingPhotoTopic': pendingPhotoTopic,
+        if (dailyDay != null) 'dailyDay': dailyDay,
+        if (dailyDone.isNotEmpty) 'dailyDone': dailyDone,
       };
 
   void _fromJson(Map<String, dynamic> j) {
@@ -259,6 +264,8 @@ class AppStore extends ChangeNotifier {
     curriculum = (j['curriculum'] as int?) ?? 1;
     quizLogs = list('quizLogs').map(QuizLog.fromJson).toList();
     pendingPhotoTopic = j['pendingPhotoTopic'] as String?;
+    dailyDay = j['dailyDay'] as String?;
+    dailyDone = ((j['dailyDone'] as List?) ?? []).cast<String>().toList();
   }
 
   /// Kayıtlar sıraya girer; yarım yazılmış dosya oluşmasın diye önce geçici dosyaya yazılır.
@@ -868,6 +875,109 @@ class AppStore extends ChangeNotifier {
 
   int get totalQuestions => quizLogs.fold<int>(0, (a, q) => a + q.total);
 
+  /// Bir alt başlığa bağlı soru kayıtlarının toplamı: (soru, doğru, yanlış).
+  (int, int, int) topicQuestionStats(String topicId) {
+    var n = 0, c = 0, w = 0;
+    for (final q in quizLogs) {
+      if (q.topicId != topicId) continue;
+      n += q.total;
+      c += q.allCorrect;
+      w += q.allWrong;
+    }
+    return (n, c, w);
+  }
+
+  /// Son 60 günde en az 10 soru cevaplanmış ve doğru oranı %60'ın altında kalan
+  /// alt başlıklar, en zayıfı önce: (konu, doğru oranı, soru sayısı).
+  List<(Topic, double, int)> weakTopicsByQuestions({DateTime? now}) {
+    final since = dateOnly(now ?? DateTime.now()).subtract(const Duration(days: 59));
+    final m = <String, (int, int, int)>{};
+    for (final q in quizLogs) {
+      if (q.topicId == null || q.date.isBefore(since)) continue;
+      final v = m[q.topicId!] ?? (0, 0, 0);
+      m[q.topicId!] = (v.$1 + q.total, v.$2 + q.allCorrect, v.$3 + q.allWrong);
+    }
+    final out = <(Topic, double, int)>[];
+    m.forEach((id, v) {
+      final t = topic(id);
+      final answered = v.$2 + v.$3;
+      if (t == null || answered < 10) return;
+      final acc = v.$2 / answered;
+      if (acc < 0.6) out.add((t, acc, v.$1));
+    });
+    out.sort((a, b) => a.$2.compareTo(b.$2));
+    return out;
+  }
+
+  // ---------------------------------------------------------------- günün soruları
+  static const dailyCount = 10;
+
+  /// Bugünün soruları: önce tekrar zamanı gelen kartlar, sonra notlarından ve
+  /// açıklamalı fotoğraflarından hatırlama soruları (zayıf, tekrar zamanı gelen
+  /// ve uzun süredir bakılmayan konular önce). Gün içinde aynı liste döner.
+  List<DailyItem> dailyItems({DateTime? now}) {
+    final today = dateOnly(now ?? DateTime.now());
+    final rnd = math.Random(today.year * 10000 + today.month * 100 + today.day);
+    final out = <DailyItem>[];
+    final cards = flashcards.where((c) => c.due == null || !dateOnly(c.due!).isAfter(today)).toList()
+      ..sort((a, b) => a.id.compareTo(b.id))
+      ..shuffle(rnd);
+    for (final c in cards.take(dailyCount ~/ 2)) {
+      final t = topic(c.topicId);
+      if (t != null) out.add(DailyItem('k_${c.id}', t, card: c));
+    }
+    final pool = <(Topic, Entry, double)>[];
+    for (final t in allTopics) {
+      final notes = t.entries.where((e) => !e.isPhoto ? e.text.trim().length >= 15 : e.text.trim().isNotEmpty).toList();
+      if (notes.isEmpty) continue;
+      final e = notes[rnd.nextInt(notes.length)];
+      var w = rnd.nextDouble();
+      if (t.level == 1) w += 2;
+      if (t.isDue) w += 1.5;
+      w += math.min((t.daysSince ?? 0) / 14, 2);
+      pool.add((t, e, w));
+    }
+    pool.sort((a, b) => b.$3.compareTo(a.$3));
+    for (final (t, e, _) in pool) {
+      if (out.length >= dailyCount) break;
+      if (out.any((x) => x.topic.id == t.id)) continue;
+      out.add(DailyItem('n_${e.id}', t, entry: e));
+    }
+    for (final c in cards.skip(dailyCount ~/ 2)) {
+      if (out.length >= dailyCount) break;
+      final t = topic(c.topicId);
+      if (t != null) out.add(DailyItem('k_${c.id}', t, card: c));
+    }
+    return out;
+  }
+
+  int dailyDoneCount({DateTime? now}) =>
+      dailyDay == dayKey(now ?? DateTime.now()) ? dailyDone.length : 0;
+
+  bool isDailyDone(DailyItem i) => dailyDay == dayKey(DateTime.now()) && dailyDone.contains(i.id);
+
+  /// Günün sorusunu cevapla. Kartlar her zamanki gibi derecelenir. Notta
+  /// hatırlanamayan konu "Zayıf" işaretlenir; hatırlanan ve tekrar zamanı gelen
+  /// konu tekrar edilmiş sayılır.
+  void answerDaily(DailyItem i, bool remembered) {
+    final today = dayKey(DateTime.now());
+    if (dailyDay != today) {
+      dailyDay = today;
+      dailyDone = [];
+    }
+    if (dailyDone.contains(i.id)) return;
+    dailyDone.add(i.id);
+    extraDays.add(today);
+    if (i.card != null) {
+      i.card!.rate(remembered ? 2 : 0);
+    } else if (!remembered) {
+      i.topic.level = 1;
+    } else if (i.topic.isDue && !i.topic.reviewedToday) {
+      i.topic.reviews.add(DateTime.now());
+    }
+    _commit(reschedule: true);
+  }
+
   int secondsOn(DateTime d) {
     final k = dayKey(d);
     var sum = 0;
@@ -912,4 +1022,13 @@ class AppStore extends ChangeNotifier {
     change(settings);
     _commit(reschedule: reschedule);
   }
+}
+
+/// Günün sorularından biri: bir bilgi kartı ya da bir notu hatırlama sorusu.
+class DailyItem {
+  DailyItem(this.id, this.topic, {this.card, this.entry});
+  final String id;
+  final Topic topic;
+  final Flashcard? card;
+  final Entry? entry;
 }

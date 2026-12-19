@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 ve öncesi: Google hesabına otomatik yedeğe yalnız defter dosyası girer
+     (fotoğraflar 25 MB sınırını aşıp yedeği tamamen durdurmasın diye dışarıda). -->
+<full-backup-content>
+    <include domain="root" path="app_flutter/tus_data.json" />
+</full-backup-content>

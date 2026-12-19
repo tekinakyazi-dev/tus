@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'backup_screen.dart';
+import 'daily_screen.dart';
 import 'review_screen.dart';
 import 'search_screen.dart';
 import 'settings_screen.dart';
@@ -50,6 +51,7 @@ class SubjectsScreen extends StatelessWidget {
             const _HeroCard(),
             const SizedBox(height: 12),
             const _ReviewBanner(),
+            const _DailyBanner(),
             if (backupOverdue(s)) const _BackupBanner(),
             SectionTitle('Temel Bilimler', trailingText: '${temel.length} ders'),
             _SubjectGrid(subjects: temel),
@@ -186,6 +188,44 @@ class _ReviewBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(sub, style: tt.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: context.pal.muted),
+        ],
+      ),
+    );
+  }
+}
+
+class _DailyBanner extends StatelessWidget {
+  const _DailyBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppStore>();
+    final tt = Theme.of(context).textTheme;
+    final items = s.dailyItems();
+    if (items.isEmpty) return const SizedBox.shrink();
+    final done = items.where(s.isDailyDone).length;
+    final finished = done >= items.length;
+    return AppCard(
+      margin: const EdgeInsets.only(top: 12),
+      onTap: () => push(context, const DailyScreen()),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          IconBadge(finished ? Icons.task_alt_rounded : Icons.lightbulb_rounded,
+              color: finished ? AppColors.green : AppColors.amber, size: 48),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(finished ? 'Günün soruları bitti' : 'Günün soruları · $done/${items.length}', style: tt.titleMedium),
+                const SizedBox(height: 2),
+                Text(finished ? 'Yarın yeni sorular gelir' : 'Kendi kartlarından ve notlarından',
+                    style: tt.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
               ],
             ),
           ),

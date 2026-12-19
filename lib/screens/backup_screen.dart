@@ -236,6 +236,33 @@ class _BackupScreenState extends State<BackupScreen> {
                 label: const Text('Yedekten geri yükle'),
               ),
             ],
+            const SizedBox(height: 16),
+            AppCard(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const IconBadge(Icons.cloud_sync_rounded, color: AppColors.primary, size: 36),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Otomatik Google yedeği', style: tt.titleSmall),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Telefonun Ayarlar › Google › Yedekleme bölümü açıksa notların, planın ve kayıtların '
+                          'Android tarafından kendiliğinden Google hesabına yedeklenir; telefon değişince geri gelir. '
+                          'Fotoğraflar bu yedeğe sığmadığı için girmez, telefondan telefona kabloyla ya da kablosuz '
+                          'aktarımda ise taşınır. Fotoğraflar için ara ara buradan elle yedek al.',
+                          style: tt.bodySmall?.copyWith(height: 1.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 18),
             Text(
               'Yedek; notları, fotoğrafları, planı, çalışma sürelerini, soru kayıtlarını, kartları ve ayarları içerir. '

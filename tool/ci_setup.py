@@ -26,6 +26,36 @@ if kts.exists():
     if "checkReleaseBuilds" not in s:
         # Android lint aracı derlemede çöküyor (araç hatası); yayın derlemesinde kapat
         s = re.sub(r"(\nandroid\s*\{)", r"\1\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }", s, count=1)
+    if "keystoreProperties" not in s:
+        # Sabit imza: android/key.properties varsa (CI'da şifreli anahtardan üretilir) sürüm
+        # o anahtarla imzalanır; böylece her yeni APK eskisinin üstüne kurulur.
+        s = re.sub(
+            r"(\nandroid\s*\{)",
+            "\nval keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
+            "val keystoreProperties = java.util.Properties().apply {\n"
+            "    if (keystorePropertiesFile.exists()) load(java.io.FileInputStream(keystorePropertiesFile))\n"
+            "}\n\\1\n"
+            "    signingConfigs {\n"
+            "        create(\"release\") {\n"
+            "            if (keystorePropertiesFile.exists()) {\n"
+            "                keyAlias = keystoreProperties[\"keyAlias\"] as String\n"
+            "                keyPassword = keystoreProperties[\"keyPassword\"] as String\n"
+            "                storeFile = file(keystoreProperties[\"storeFile\"] as String)\n"
+            "                storePassword = keystoreProperties[\"storePassword\"] as String\n"
+            "            }\n"
+            "        }\n"
+            "    }",
+            s,
+            count=1,
+        )
+        s, n = re.subn(
+            r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
+            'signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") '
+            'else signingConfigs.getByName("debug")',
+            s,
+        )
+        if n == 0:
+            raise SystemExit("build.gradle.kts: sürüm imza satırı bulunamadı")
     kts.write_text(s)
 elif groovy.exists():
     s = groovy.read_text()
@@ -50,6 +80,10 @@ for sub, name in [("layout", "tus_widget.xml"), ("drawable", "tus_widget_bg.xml"
     shutil.copy(w / name, main / "res" / sub / name)
 (main / "res/values").mkdir(parents=True, exist_ok=True)
 shutil.copy(w / "strings.xml", main / "res/values/tus_widget_strings.xml")
+
+# 2c) Otomatik yedek kuralları (Google hesabına yedek ve telefondan telefona aktarım)
+for name in ["backup_rules.xml", "data_extraction_rules.xml"]:
+    shutil.copy(root / "tool/android_res" / name, main / "res/xml" / name)
 
 # 3) iOS izin metinleri
 plist = root / "ios/Runner/Info.plist"

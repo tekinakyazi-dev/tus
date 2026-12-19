@@ -8,6 +8,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'topic_detail_screen.dart';
 
 /// Soru çözümü ve deneme sınavı takibi. Deneme neti TUS'taki gibi
 /// "4 yanlış 1 doğruyu götürür" kuralıyla hesaplanır.
@@ -26,8 +27,8 @@ class QuestionsScreen extends StatelessWidget {
     final logs = [...s.quizLogs]..sort((a, b) => b.date.compareTo(a.date));
     final recent = logs.where((q) => !q.date.isBefore(since30)).toList();
     final week = logs.where((q) => !q.date.isBefore(since7)).fold<int>(0, (a, q) => a + q.total);
-    final c30 = recent.fold<int>(0, (a, q) => a + q.correct);
-    final w30 = recent.fold<int>(0, (a, q) => a + q.wrong);
+    final c30 = recent.fold<int>(0, (a, q) => a + q.allCorrect);
+    final w30 = recent.fold<int>(0, (a, q) => a + q.allWrong);
     final acc30 = c30 + w30 == 0 ? null : c30 / (c30 + w30);
     final exams = logs.where((q) => q.isExam).toList();
     final practice = logs.where((q) => !q.isExam).toList();
@@ -39,6 +40,11 @@ class QuestionsScreen extends StatelessWidget {
       bySub[q.subjectId] = (v.$1 + q.total, v.$2 + q.correct, v.$3 + q.wrong);
     }
     final subRows = bySub.entries.toList()..sort((a, b) => b.value.$1.compareTo(a.value.$1));
+    final weakTopics = s.weakTopicsByQuestions();
+    final estK = ScoreEstimator.fit(exams, (q) => q.kScore);
+    final estT = ScoreEstimator.fit(exams, (q) => q.tScore);
+    final splitExams = exams.where((q) => q.split).length;
+    final scored = exams.where((q) => q.split && (q.kScore != null || q.tScore != null)).length;
 
     return Scaffold(
       appBar: AppBar(),
@@ -91,10 +97,30 @@ class QuestionsScreen extends StatelessWidget {
               ),
             ),
           ],
+          if (weakTopics.isNotEmpty) ...[
+            const SectionTitle('Zayıf alt başlıklar · son 60 gün'),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  for (final (t, acc, n) in weakTopics.take(8))
+                    ListTile(
+                      leading: IconBadge(subjectIcon(t.subjectId), color: subjectColor(t.subjectId), size: 36),
+                      title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${s.subject(t.subjectId)?.name ?? ''} · $n soru'),
+                      trailing: Text('%${(acc * 100).round()}',
+                          style: tt.titleSmall?.copyWith(color: AppColors.red)),
+                      onTap: () => push(context, TopicDetailScreen(topicId: t.id)),
+                    ),
+                ],
+              ),
+            ),
+          ],
           if (exams.isNotEmpty) ...[
             SectionTitle('Denemeler', trailingText: '${exams.length}'),
             _ExamTrend(exams: exams.take(10).toList().reversed.toList()),
-            for (final q in exams) _LogTile(log: q),
+            _EstimateCard(estK: estK, estT: estT, splitExams: splitExams, scored: scored, last: exams.first),
+            for (final q in exams) _LogTile(log: q, estK: estK, estT: estT),
           ],
           if (practice.isNotEmpty) ...[
             SectionTitle('Soru setleri', trailingText: '${practice.length}'),
@@ -227,8 +253,9 @@ class _ExamTrend extends StatelessWidget {
 }
 
 class _LogTile extends StatelessWidget {
-  const _LogTile({required this.log});
+  const _LogTile({required this.log, this.estK, this.estT});
   final QuizLog log;
+  final ScoreEstimator? estK, estT;
 
   @override
   Widget build(BuildContext context) {
@@ -237,8 +264,22 @@ class _LogTile extends StatelessWidget {
     final q = log;
     final title = q.isExam
         ? (q.label.isEmpty ? 'Deneme' : q.label)
-        : [s.subject(q.subjectId)?.name ?? 'Karışık', if (q.label.isNotEmpty) q.label].join(' · ');
-    final detail = '${DateFormat('d MMM').format(q.date)} · ${q.correct} D  ${q.wrong} Y  ${q.blank} B';
+        : [
+            s.subject(q.subjectId)?.name ?? 'Karışık',
+            if (s.topic(q.topicId) != null) s.topic(q.topicId)!.title,
+            if (q.label.isNotEmpty) q.label,
+          ].join(' · ');
+    final date = DateFormat('d MMM').format(q.date);
+    String score(String name, double? real, ScoreEstimator? est) {
+      if (real != null) return '$name ${fmtNet(real)}';
+      if (est != null && q.split) return '$name ≈${est.predict(q.basicNet, q.clinicalNet).toStringAsFixed(1).replaceAll('.', ',')}';
+      return '';
+    }
+
+    final scores = q.isExam ? [score('K', q.kScore, estK), score('T', q.tScore, estT)].where((x) => x.isNotEmpty).join(' · ') : '';
+    final detail = q.isExam && q.split
+        ? '$date · Temel ${fmtNet(q.basicNet)} · Klinik ${fmtNet(q.clinicalNet)}${scores.isEmpty ? '' : '\n$scores'}'
+        : '$date · ${q.allCorrect} D  ${q.allWrong} Y  ${q.total - q.allCorrect - q.allWrong} B${scores.isEmpty ? '' : ' · $scores'}';
     return Dismissible(
       key: ValueKey(q.id),
       direction: DismissDirection.endToStart,
@@ -288,18 +329,66 @@ class _LogTile extends StatelessWidget {
   }
 }
 
+class _EstimateCard extends StatelessWidget {
+  const _EstimateCard({
+    required this.estK,
+    required this.estT,
+    required this.splitExams,
+    required this.scored,
+    required this.last,
+  });
+  final ScoreEstimator? estK, estT;
+  final int splitExams, scored;
+  final QuizLog last;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final String text;
+    if (estK == null && estT == null) {
+      final need = ScoreEstimator.minSamples - scored;
+      text = splitExams == 0
+          ? 'Denemeleri temel ve klinik ayrı girersen iki neti ayrı görürsün. Yayının verdiği K/T puanını da yazarsan '
+              '${ScoreEstimator.minSamples} denemeden sonra netlerinden tahmini puan hesaplarım.'
+          : 'Tahmini puan için yayının verdiği K ya da T puanıyla girilmiş ${need > 0 ? '$need deneme daha' : 'birbirinden farklı netli denemeler'} gerekiyor.';
+    } else {
+      String f(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
+      final parts = [
+        if (estK != null && last.split) 'K ≈ ${f(estK!.predict(last.basicNet, last.clinicalNet))}',
+        if (estT != null && last.split) 'T ≈ ${f(estT!.predict(last.basicNet, last.clinicalNet))}',
+      ];
+      text = '${parts.isEmpty ? 'Tahmin hazır.' : 'Son denemen için ${parts.join(', ')}.'} '
+          'Bu, kendi ${estK?.samples ?? estT!.samples} denemenin yayın puanlarından çıkarılmış kaba bir tahmin; '
+          'ÖSYM puanı her sınavın ortalamasına göre hesaplar, gerçek puan farklı olabilir.';
+    }
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const IconBadge(Icons.insights_rounded, color: AppColors.violet, size: 36),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: tt.bodySmall?.copyWith(height: 1.5))),
+        ],
+      ),
+    );
+  }
+}
+
 /// Yeni soru seti ya da deneme kaydı.
-Future<void> showQuizEditor(BuildContext context, {String? subjectId}) {
+Future<void> showQuizEditor(BuildContext context, {String? subjectId, String? topicId}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _QuizEditor(subjectId: subjectId),
+    builder: (_) => _QuizEditor(subjectId: subjectId, topicId: topicId),
   );
 }
 
 class _QuizEditor extends StatefulWidget {
-  const _QuizEditor({this.subjectId});
+  const _QuizEditor({this.subjectId, this.topicId});
   final String? subjectId;
+  final String? topicId;
 
   @override
   State<_QuizEditor> createState() => _QuizEditorState();
@@ -308,47 +397,87 @@ class _QuizEditor extends StatefulWidget {
 class _QuizEditorState extends State<_QuizEditor> {
   bool _exam = false;
   late String? _subjectId = widget.subjectId;
+  late String? _topicId = widget.topicId;
   DateTime _date = DateTime.now();
   final _label = TextEditingController();
   final _correct = TextEditingController();
   final _wrong = TextEditingController();
   final _blank = TextEditingController();
+  final _cCorrect = TextEditingController();
+  final _cWrong = TextEditingController();
+  final _cBlank = TextEditingController();
+  final _k = TextEditingController();
+  final _t = TextEditingController();
   String? _error;
+
+  List<TextEditingController> get _all => [_label, _correct, _wrong, _blank, _cCorrect, _cWrong, _cBlank, _k, _t];
 
   @override
   void dispose() {
-    for (final c in [_label, _correct, _wrong, _blank]) {
+    for (final c in _all) {
       c.dispose();
     }
     super.dispose();
   }
 
   int _n(TextEditingController c) => int.tryParse(c.text.trim()) ?? 0;
+  double? _score(TextEditingController c) {
+    final v = double.tryParse(c.text.trim().replaceAll(',', '.'));
+    return v == null || v <= 0 || v > 120 ? null : v;
+  }
 
   void _save() {
     final d = _n(_correct), y = _n(_wrong), b = _n(_blank);
-    if (d + y + b == 0) {
+    final cd = _exam ? _n(_cCorrect) : 0, cy = _exam ? _n(_cWrong) : 0, cb = _exam ? _n(_cBlank) : 0;
+    final total = d + y + b + cd + cy + cb;
+    if (total == 0) {
       setState(() => _error = 'Doğru, yanlış ya da boş sayısını yaz');
       return;
     }
-    if (d + y + b > 2000) {
+    if (total > 2000) {
       setState(() => _error = 'Tek kayıtta en fazla 2000 soru');
       return;
     }
+    for (final c in [_k, _t]) {
+      if (c.text.trim().isNotEmpty && _score(c) == null) {
+        setState(() => _error = 'Puanı 0 ile 120 arasında yaz (ör. 54,3)');
+        return;
+      }
+    }
     final now = DateTime.now();
     final date = dayKey(_date) == dayKey(now) ? now : DateTime(_date.year, _date.month, _date.day, 12);
-    context.read<AppStore>().addQuiz(QuizLog(
-          id: newId(),
-          date: date,
-          kind: _exam ? 'deneme' : 'soru',
-          subjectId: _exam ? null : _subjectId,
-          label: _label.text.trim(),
-          correct: d,
-          wrong: y,
-          blank: b,
-        ));
+    final log = QuizLog(
+      id: newId(),
+      date: date,
+      kind: _exam ? 'deneme' : 'soru',
+      subjectId: _exam ? null : _subjectId,
+      topicId: _exam || _subjectId == null ? null : _topicId,
+      label: _label.text.trim(),
+      correct: d,
+      wrong: y,
+      blank: b,
+      split: _exam,
+      clinicalCorrect: cd,
+      clinicalWrong: cy,
+      clinicalBlank: cb,
+      kScore: _exam ? _score(_k) : null,
+      tScore: _exam ? _score(_t) : null,
+    );
+    context.read<AppStore>().addQuiz(log);
     Navigator.pop(context);
-    snack(context, _exam ? 'Deneme kaydedildi · net ${fmtNet(d - y / 4)}' : '${d + y + b} soru kaydedildi');
+    snack(context, _exam ? 'Deneme kaydedildi · net ${fmtNet(log.net)}' : '$total soru kaydedildi');
+  }
+
+  Future<void> _pickTopic() async {
+    final s = context.read<AppStore>();
+    final sub = s.subject(_subjectId);
+    if (sub == null) return;
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _TopicPicker(subject: sub),
+    );
+    if (id != null) setState(() => _topicId = id.isEmpty ? null : id);
   }
 
   @override
@@ -356,6 +485,7 @@ class _QuizEditorState extends State<_QuizEditor> {
     final s = context.read<AppStore>();
     final tt = Theme.of(context).textTheme;
     final d = _n(_correct), y = _n(_wrong), b = _n(_blank);
+    final cd = _n(_cCorrect), cy = _n(_cWrong), cb = _n(_cBlank);
     Widget num(TextEditingController c, String label) => Expanded(
           child: TextField(
             controller: c,
@@ -366,6 +496,30 @@ class _QuizEditorState extends State<_QuizEditor> {
             onChanged: (_) => setState(() => _error = null),
           ),
         );
+    Widget row(String? title, TextEditingController a, TextEditingController b2, TextEditingController c) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (title != null) ...[Text(title, style: tt.labelMedium), const SizedBox(height: 6)],
+            Row(children: [num(a, 'Doğru'), const SizedBox(width: 10), num(b2, 'Yanlış'), const SizedBox(width: 10), num(c, 'Boş')]),
+          ],
+        );
+    Widget scoreField(TextEditingController c, String label) => Expanded(
+          child: TextField(
+            controller: c,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')), LengthLimitingTextInputFormatter(6)],
+            textAlign: TextAlign.center,
+            decoration: InputDecoration(labelText: label),
+            onChanged: (_) => setState(() => _error = null),
+          ),
+        );
+    final topicName = s.topic(_topicId)?.title;
+    final total = d + y + b + (_exam ? cd + cy + cb : 0);
+    final summary = total == 0
+        ? ''
+        : _exam
+            ? 'Temel ${fmtNet(d - y / 4)} · Klinik ${fmtNet(cd - cy / 4)} · toplam ${fmtNet(d + cd - (y + cy) / 4)} net'
+            : '$total soru · %${d + y == 0 ? 0 : (d * 100 / (d + y)).round()} doğru';
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
@@ -385,7 +539,7 @@ class _QuizEditorState extends State<_QuizEditor> {
               onChanged: (v) => setState(() => _exam = v),
             ),
             const SizedBox(height: 14),
-            if (!_exam)
+            if (!_exam) ...[
               InputDecorator(
                 decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4)),
                 child: DropdownButtonHideUnderline(
@@ -397,18 +551,42 @@ class _QuizEditorState extends State<_QuizEditor> {
                       const DropdownMenuItem<String?>(value: null, child: Text('Karışık')),
                       for (final x in s.subjects) DropdownMenuItem<String?>(value: x.id, child: Text(x.name)),
                     ],
-                    onChanged: (v) => setState(() => _subjectId = v),
+                    onChanged: (v) => setState(() {
+                      if (v != _subjectId) _topicId = null;
+                      _subjectId = v;
+                    }),
                   ),
                 ),
               ),
-            if (!_exam) const SizedBox(height: 12),
+              if (_subjectId != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), alignment: Alignment.centerLeft),
+                    onPressed: _pickTopic,
+                    icon: const Icon(Icons.subdirectory_arrow_right_rounded, size: 20),
+                    label: Text(topicName ?? 'Alt başlık seç (isteğe bağlı)',
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+              const SizedBox(height: 12),
+            ],
             TextField(
               controller: _label,
               textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(hintText: _exam ? 'Deneme adı (isteğe bağlı)' : 'Kaynak / konu (isteğe bağlı)'),
+              decoration: InputDecoration(hintText: _exam ? 'Deneme adı (isteğe bağlı)' : 'Kaynak (isteğe bağlı)'),
             ),
             const SizedBox(height: 12),
-            Row(children: [num(_correct, 'Doğru'), const SizedBox(width: 10), num(_wrong, 'Yanlış'), const SizedBox(width: 10), num(_blank, 'Boş')]),
+            if (_exam) ...[
+              row('Temel Tıp Bilimleri', _correct, _wrong, _blank),
+              const SizedBox(height: 12),
+              row('Klinik Tıp Bilimleri', _cCorrect, _cWrong, _cBlank),
+              const SizedBox(height: 12),
+              Text('Yayının verdiği puan (isteğe bağlı)', style: tt.labelMedium),
+              const SizedBox(height: 6),
+              Row(children: [scoreField(_k, 'K puanı'), const SizedBox(width: 10), scoreField(_t, 'T puanı')]),
+            ] else
+              row(null, _correct, _wrong, _blank),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -417,16 +595,7 @@ class _QuizEditorState extends State<_QuizEditor> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(
-                  child: Text(
-                    d + y + b == 0
-                        ? ''
-                        : _exam
-                            ? '${d + y + b} soru · net ${fmtNet(d - y / 4)}'
-                            : '${d + y + b} soru · %${d + y == 0 ? 0 : (d * 100 / (d + y)).round()} doğru',
-                    style: tt.titleSmall,
-                  ),
-                ),
+                Expanded(child: Text(summary, style: tt.titleSmall)),
                 TextButton.icon(
                   icon: const Icon(Icons.event_rounded, size: 18),
                   label: Text(dayKey(_date) == dayKey(DateTime.now()) ? 'Bugün' : DateFormat('d MMM').format(_date)),
@@ -447,6 +616,57 @@ class _QuizEditorState extends State<_QuizEditor> {
             FilledButton(onPressed: _save, child: const Text('Kaydet')),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Bir dersin alt başlıklarından birini seçtirir (aramalı).
+class _TopicPicker extends StatefulWidget {
+  const _TopicPicker({required this.subject});
+  final Subject subject;
+
+  @override
+  State<_TopicPicker> createState() => _TopicPickerState();
+}
+
+class _TopicPickerState extends State<_TopicPicker> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final q = trLower(_q.trim());
+    final list = widget.subject.topics
+        .where((t) => q.isEmpty || trLower(t.title).contains(q) || trLower(t.section ?? '').contains(q))
+        .toList();
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.75,
+      child: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8 + MediaQuery.of(context).viewInsets.bottom * 0),
+            child: TextField(
+              autofocus: true,
+              decoration: const InputDecoration(hintText: 'Alt başlık ara', prefixIcon: Icon(Icons.search_rounded)),
+              onChanged: (v) => setState(() => _q = v),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.clear_rounded),
+            title: const Text('Alt başlık yok'),
+            onTap: () => Navigator.pop(context, ''),
+          ),
+          Expanded(
+            child: ListView.builder(
+              itemCount: list.length,
+              itemBuilder: (_, i) => ListTile(
+                title: Text(list[i].title),
+                subtitle: list[i].section == null ? null : Text(list[i].section!, maxLines: 1, overflow: TextOverflow.ellipsis),
+                onTap: () => Navigator.pop(context, list[i].id),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

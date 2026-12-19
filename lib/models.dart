@@ -363,45 +363,72 @@ class Flashcard {
 }
 
 /// Soru çözümü ya da deneme sınavı kaydı.
+/// Denemede [split] açıksa doğru/yanlış/boş Temel Tıp Bilimleri testi,
+/// clinical* alanları Klinik Tıp Bilimleri testidir.
 class QuizLog {
   final String id;
   final DateTime date;
   final String kind; // 'soru' | 'deneme'
   final String? subjectId; // null: karışık / deneme
+  final String? topicId; // bağlı alt başlık (isteğe bağlı)
   final String label; // ör. deneme adı ya da kaynak
   final int correct;
   final int wrong;
   final int blank;
+  final bool split; // deneme temel/klinik ayrı girildi
+  final int clinicalCorrect;
+  final int clinicalWrong;
+  final int clinicalBlank;
+  final double? kScore; // yayının verdiği K puanı
+  final double? tScore; // yayının verdiği T puanı
 
   QuizLog({
     required this.id,
     required this.date,
     this.kind = 'soru',
     this.subjectId,
+    this.topicId,
     this.label = '',
     this.correct = 0,
     this.wrong = 0,
     this.blank = 0,
+    this.split = false,
+    this.clinicalCorrect = 0,
+    this.clinicalWrong = 0,
+    this.clinicalBlank = 0,
+    this.kScore,
+    this.tScore,
   });
 
   bool get isExam => kind == 'deneme';
-  int get total => correct + wrong + blank;
+  int get allCorrect => correct + clinicalCorrect;
+  int get allWrong => wrong + clinicalWrong;
+  int get total => correct + wrong + blank + clinicalCorrect + clinicalWrong + clinicalBlank;
 
   /// TUS hesabı: 4 yanlış 1 doğruyu götürür.
-  double get net => correct - wrong / 4;
+  double get net => allCorrect - allWrong / 4;
+  double get basicNet => correct - wrong / 4;
+  double get clinicalNet => clinicalCorrect - clinicalWrong / 4;
 
   /// Cevaplananlar içinde doğru oranı (0-1).
-  double get accuracy => correct + wrong == 0 ? 0 : correct / (correct + wrong);
+  double get accuracy => allCorrect + allWrong == 0 ? 0 : allCorrect / (allCorrect + allWrong);
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'date': date.toIso8601String(),
         'kind': kind,
         'subjectId': subjectId,
+        if (topicId != null) 'topicId': topicId,
         'label': label,
         'correct': correct,
         'wrong': wrong,
         'blank': blank,
+        if (split) 'split': true,
+        if (split) 'clinicalCorrect': clinicalCorrect,
+        if (split) 'clinicalWrong': clinicalWrong,
+        if (split) 'clinicalBlank': clinicalBlank,
+        if (kScore != null) 'kScore': kScore,
+        if (tScore != null) 'tScore': tScore,
       };
 
   factory QuizLog.fromJson(Map<String, dynamic> j) => QuizLog(
@@ -409,11 +436,74 @@ class QuizLog {
         date: DateTime.parse(j['date'] as String),
         kind: (j['kind'] as String?) ?? 'soru',
         subjectId: j['subjectId'] as String?,
+        topicId: j['topicId'] as String?,
         label: (j['label'] as String?) ?? '',
         correct: (j['correct'] as int?) ?? 0,
         wrong: (j['wrong'] as int?) ?? 0,
         blank: (j['blank'] as int?) ?? 0,
+        split: (j['split'] as bool?) ?? false,
+        clinicalCorrect: (j['clinicalCorrect'] as int?) ?? 0,
+        clinicalWrong: (j['clinicalWrong'] as int?) ?? 0,
+        clinicalBlank: (j['clinicalBlank'] as int?) ?? 0,
+        kScore: (j['kScore'] as num?)?.toDouble(),
+        tScore: (j['tScore'] as num?)?.toDouble(),
       );
+}
+
+/// Kullanıcının kendi denemelerinden (yayının verdiği puanı girilmiş olanlar)
+/// temel ve klinik netten puana giden doğrusal bir tahmin kurar:
+/// puan ≈ a + b·temel net + c·klinik net. ÖSYM puanı her sınavın ortalamasına
+/// göre hesapladığı için bu yalnızca kaba bir tahmindir.
+class ScoreEstimator {
+  ScoreEstimator._(this.a, this.b, this.c, this.samples);
+  final double a, b, c;
+  final int samples;
+
+  static const minSamples = 4;
+
+  double predict(double basicNet, double clinicalNet) => a + b * basicNet + c * clinicalNet;
+
+  /// [score] K ya da T puanını seçer. Yeterli ve çeşitli veri yoksa null.
+  static ScoreEstimator? fit(List<QuizLog> logs, double? Function(QuizLog) score) {
+    final pts = [
+      for (final q in logs)
+        if (q.isExam && q.split && score(q) != null) (q.basicNet, q.clinicalNet, score(q)!),
+    ];
+    if (pts.length < minSamples) return null;
+    // Normal denklemler (3x3), küçük bir sırt cezasıyla (aynı netler tekrar ederse çökmesin).
+    final m = List.generate(3, (_) => List.filled(4, 0.0));
+    for (final (x1, x2, y) in pts) {
+      final v = [1.0, x1, x2];
+      for (var i = 0; i < 3; i++) {
+        for (var j = 0; j < 3; j++) {
+          m[i][j] += v[i] * v[j];
+        }
+        m[i][3] += v[i] * y;
+      }
+    }
+    m[1][1] += 1e-3;
+    m[2][2] += 1e-3;
+    for (var col = 0; col < 3; col++) {
+      var piv = col;
+      for (var r = col + 1; r < 3; r++) {
+        if (m[r][col].abs() > m[piv][col].abs()) piv = r;
+      }
+      if (m[piv][col].abs() < 1e-9) return null;
+      final t = m[col];
+      m[col] = m[piv];
+      m[piv] = t;
+      for (var r = 0; r < 3; r++) {
+        if (r == col) continue;
+        final f = m[r][col] / m[col][col];
+        for (var k = col; k < 4; k++) {
+          m[r][k] -= f * m[col][k];
+        }
+      }
+    }
+    final a = m[0][3] / m[0][0], b = m[1][3] / m[1][1], c = m[2][3] / m[2][2];
+    if (!a.isFinite || !b.isFinite || !c.isFinite) return null;
+    return ScoreEstimator._(a, b, c, pts.length);
+  }
 }
 
 /// TUS netini okunaklı yazar (ör. 87,25).
