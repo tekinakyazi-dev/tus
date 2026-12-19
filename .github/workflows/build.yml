@@ -38,7 +38,7 @@ jobs:
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_PASSWORD" ]; then
+          if [ -n "$KEYSTORE_PASSWORD" ] && [ -f tool/upload-keystore.jks.enc ]; then
             openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in tool/upload-keystore.jks.enc \
               -out android/app/upload.jks -pass env:KEYSTORE_PASSWORD
             printf 'storeFile=upload.jks\nstorePassword=%s\nkeyAlias=upload\nkeyPassword=%s\n' \
@@ -46,7 +46,7 @@ jobs:
             echo "IMZA=Sabit imzalı: eski sürümün üstüne kurulur, notların yerinde kalır." >> "$GITHUB_ENV"
             echo "IMZA_OK=1" >> "$GITHUB_ENV"
           else
-            echo "::warning::KEYSTORE_PASSWORD gizli değeri yok; APK geçici anahtarla imzalanır, sürüm sayfası oluşturulmaz."
+            echo "::warning::KEYSTORE_PASSWORD gizli değeri ya da şifreli anahtar yok ('İmza anahtarı oluştur' iş akışını bir kez çalıştır); APK geçici anahtarla imzalanır, sürüm sayfası oluşturulmaz."
             echo "IMZA=Geçici imzalı: önceki sürümün üstüne kurulmaz." >> "$GITHUB_ENV"
           fi
 
