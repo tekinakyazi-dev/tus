@@ -817,6 +817,9 @@ class AppStore extends ChangeNotifier {
   @visibleForTesting
   void completePhaseForTest() => _completePhase();
 
+  /// Sıradaki tüm kayıtlar diske yazılınca tamamlanır.
+  Future<void> flush() => _saving;
+
   void _addSession(int sec, String? subjectId, {DateTime? start}) {
     sessions.add(Session(
       id: newId(),

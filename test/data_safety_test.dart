@@ -6,9 +6,12 @@ import 'package:tus_defterim/models.dart';
 import 'package:tus_defterim/notifications.dart';
 import 'package:tus_defterim/store.dart';
 
+final _opened = <AppStore>[];
+
 Future<AppStore> _open(Directory dir) async {
   final s = AppStore();
   await s.load(dir: dir, ticker: false);
+  _opened.add(s);
   return s;
 }
 
@@ -18,6 +21,10 @@ void main() {
   late Directory root;
   setUp(() async => root = await Directory.systemTemp.createTemp('tus_test'));
   tearDown(() async {
+    for (final s in _opened) {
+      await s.flush();
+    }
+    _opened.clear();
     if (await root.exists()) await root.delete(recursive: true);
   });
 
@@ -25,7 +32,7 @@ void main() {
     final dir = Directory('${root.path}/a')..createSync();
     final s = await _open(dir);
     s.addText(_first(s), 'Kalp sesleri');
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await s.flush();
     // İkinci açılış sağlam kopyayı (son_iyi) yazar.
     await _open(dir);
     expect(File('${dir.path}/tus_data.json.son_iyi').existsSync(), isTrue);
@@ -80,6 +87,7 @@ void main() {
     final s = await _open(dir);
     s.addText(_first(s), 'dokunma');
     final junk = File('${root.path}/rastgele.zip')..writeAsStringSync('zip değil');
+    await s.flush();
     await expectLater(s.importBackup(junk.path, tempDir: root), throwsA(anything));
     expect(_first(s).entries.single.text, 'dokunma');
   });
@@ -127,7 +135,7 @@ void main() {
     expect(fmtNet(107.5), '107,5');
     expect(s.questionsOn(DateTime.now()), 200);
     expect(s.streak, 1);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await s.flush();
     final again = await _open(dir);
     expect(again.quizLogs.single.isExam, isTrue);
   });
