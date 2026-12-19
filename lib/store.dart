@@ -857,6 +857,62 @@ class AppStore extends ChangeNotifier {
     _commit();
   }
 
+  /// Bir kaydı (aynı kimlikle) günceller.
+  void updateQuiz(QuizLog q) {
+    final i = quizLogs.indexWhere((x) => x.id == q.id);
+    if (i < 0) {
+      quizLogs.add(q);
+    } else {
+      quizLogs[i] = q;
+    }
+    _commit();
+  }
+
+  QuizLog? quizById(String id) {
+    for (final q in quizLogs) {
+      if (q.id == id) return q;
+    }
+    return null;
+  }
+
+  /// Son [n] ders ders girilmiş denemede her dersin ortalama net oranı (net / soru).
+  Map<String, double> examSubjectRates({int n = 5}) {
+    final exams = quizLogs.where((q) => q.isExam && q.subjects.isNotEmpty).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final sum = <String, (double, int)>{};
+    for (final q in exams.take(n)) {
+      for (final x in q.subjects) {
+        if (x.total == 0) continue;
+        final v = sum[x.subjectId] ?? (0.0, 0);
+        sum[x.subjectId] = (v.$1 + x.net, v.$2 + x.total);
+      }
+    }
+    return {for (final e in sum.entries) e.key: e.value.$1 / e.value.$2};
+  }
+
+  /// Bir denemenin tekrar listesindeki konuları bugünün planına ekler; eklenen sayıyı döner.
+  int addExamReviewToPlan(QuizLog q) {
+    final key = dayKey(DateTime.now());
+    final existing = plansFor(key).map((p) => p.topicId).toSet();
+    var n = 0;
+    for (final id in q.reviewTopicIds) {
+      final t = topic(id);
+      if (t == null || existing.contains(id)) continue;
+      plans.add(PlanItem(id: newId(), date: key, title: t.title, subjectId: t.subjectId, topicId: t.id));
+      n++;
+    }
+    for (final sid in q.reviewSubjectIds) {
+      final sub = subject(sid);
+      if (sub == null) continue;
+      final title = '${sub.name} tekrarı${q.label.isEmpty ? '' : ' (${q.label})'}';
+      if (plansFor(key).any((p) => p.title == title)) continue;
+      plans.add(PlanItem(id: newId(), date: key, title: title, subjectId: sid));
+      n++;
+    }
+    _commit();
+    return n;
+  }
+
   void deleteQuiz(QuizLog q) {
     quizLogs.remove(q);
     _commit();

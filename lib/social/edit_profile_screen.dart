@@ -220,7 +220,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     final ok = await confirmDialog(
                       context,
                       'Hesap kalıcı olarak silinsin mi?',
-                      'Sunucudaki tüm paylaşım, fotoğraf, beğeni ve yorumların silinir. Telefonundaki defter etkilenmez. Bu işlem geri alınamaz.',
+                      'Sunucudaki tüm paylaşım, fotoğraf, beğeni ve yorumların silinir. Kanunen tutulan erişim kayıtları (tarih, saat, IP) 2 yıl dolunca silinir. Telefonundaki defter etkilenmez. Bu işlem geri alınamaz.',
                       ok: 'Hesabı sil',
                     );
                     if (!ok) return;

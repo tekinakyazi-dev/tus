@@ -1,6 +1,6 @@
 /// Kullanım koşulları ve aydınlatma metni. Metin değişirse sürümü artır:
 /// eski sürümü onaylamış kullanıcılardan yeniden onay istenir.
-const kTermsVersion = 2;
+const kTermsVersion = 3;
 
 class TermsSection {
   final String title;
@@ -51,7 +51,8 @@ const termsSections = <TermsSection>[
     '6. Hesap',
     'Kullanıcı adın benzersizdir ve başkasını taklit edecek şekilde seçilemez. Hesabını dilediğin zaman '
         'Profil › Profili düzenle › Hesabı sil adımlarıyla silebilirsin; bu durumda sunucudaki paylaşım, yorum, '
-        'beğeni ve takip bilgilerin kalıcı olarak silinir.',
+        'beğeni ve takip bilgilerin kalıcı olarak silinir. Kanunen tutulması gereken erişim kayıtları (tarih, '
+        'saat, IP adresi) ise 2 yıl dolunca silinir.',
   ),
   TermsSection(
     '7. Değişiklikler',
@@ -94,7 +95,11 @@ const privacySections = <TermsSection>[
         'yalnızca onaylı takipçilerin "Şu an çalışıyor" bölümünde görür, kronometre durunca '
         'silinir.\n\nGüvenlik bilgileri: şikâyet ettiğin paylaşımlar ve şikâyet nedenin, engellediğin '
         'kullanıcılar. Giriş sırasında hizmet sağlayıcımızın sunucuları güvenlik amacıyla bağlantı kayıtları '
-        '(IP adresi gibi) tutar.',
+        '(IP adresi gibi) tutar.\n\nErişim kayıtları: bir paylaşım ya da yorum eklediğinde, değiştirdiğinde '
+        'veya sildiğinde; bunu hangi hesabın, hangi tarih ve saatte, hangi IP adresinden ve hangi cihaz '
+        'bilgisiyle (tarayıcı/uygulama sürümü) yaptığı kaydedilir. İçeriğin kendisi bu kayda yazılmaz. Bu '
+        'kayıtları uygulamada kimse göremez; yalnızca yasal bir talep ya da kötüye kullanım incelemesi '
+        'olduğunda açılır.',
   ),
   TermsSection(
     'Hangi veriler işlenmez?',
@@ -113,7 +118,9 @@ const privacySections = <TermsSection>[
         'ederek kurduğumuz sözleşmenin kurulması ve ifası için gereklidir (KVKK m.5/2-c).\n\nHesap güvenliği, '
         'şikâyetlerin incelenmesi, engelleme ve kötüye kullanımın önlenmesi için; bu işleme veri sorumlusunun '
         'meşru menfaatine dayanır (KVKK m.5/2-f).\n\nHukuka aykırı içeriklerle ilgili yasal yükümlülüklerin '
-        'yerine getirilmesi ve yetkili mercilerin talepleri için (KVKK m.5/2-ç).',
+        'yerine getirilmesi ve yetkili mercilerin talepleri için (KVKK m.5/2-ç). Erişim kayıtları, 5651 sayılı '
+        'Kanun\'un yer sağlayıcılara getirdiği trafik bilgisi saklama yükümlülüğü için tutulur (KVKK m.5/2-a '
+        've m.5/2-ç).',
   ),
   TermsSection(
     'Nerede saklanır, kimlere aktarılır?',
@@ -126,7 +133,9 @@ const privacySections = <TermsSection>[
     'Ne kadar saklanır?',
     'Verilerin hesabın açık kaldığı sürece saklanır. Hesabını sildiğinde sunucudaki tüm verilerin hemen '
         've kalıcı olarak silinir. Bir paylaşımı sildiğinde o paylaşıma ait fotoğraf, yorum, beğeni ve '
-        'şikâyet kayıtları da silinir.',
+        'şikâyet kayıtları da silinir.\n\nTek istisna erişim kayıtlarıdır: kanun gereği her kayıt oluştuğu '
+        'tarihten itibaren 2 yıl saklanır, hesabını silsen de bu süre dolmadan silinmez. Süresi dolan kayıtlar '
+        'her gün otomatik olarak silinir.',
   ),
   TermsSection(
     'Hakların',

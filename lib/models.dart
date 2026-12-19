@@ -381,6 +381,10 @@ class QuizLog {
   final int clinicalBlank;
   final double? kScore; // yayının verdiği K puanı
   final double? tScore; // yayının verdiği T puanı
+  final List<ExamSubject> subjects; // denemede ders ders sonuçlar (boşsa yalnız toplam girildi)
+  final List<String> reviewTopicIds; // bu denemeden tekrar edilecek alt başlıklar
+  final List<String> reviewSubjectIds; // bu denemeden tekrar edilecek dersler
+  final String note; // denemeyle ilgili kendi notu
 
   QuizLog({
     required this.id,
@@ -398,7 +402,81 @@ class QuizLog {
     this.clinicalBlank = 0,
     this.kScore,
     this.tScore,
+    this.subjects = const [],
+    this.reviewTopicIds = const [],
+    this.reviewSubjectIds = const [],
+    this.note = '',
   });
+
+  /// Ders ders sonuçlardan temel/klinik toplamları hesaplanmış bir deneme kaydı.
+  /// [groupOf] bir dersin 'temel' mi 'klinik' mi olduğunu söyler.
+  factory QuizLog.exam({
+    required String id,
+    required DateTime date,
+    required List<ExamSubject> subjects,
+    required String Function(String subjectId) groupOf,
+    String label = '',
+    double? kScore,
+    double? tScore,
+    List<String> reviewTopicIds = const [],
+    List<String> reviewSubjectIds = const [],
+    String note = '',
+  }) {
+    var c = 0, w = 0, b = 0, cc = 0, cw = 0, cb = 0;
+    for (final x in subjects) {
+      if (groupOf(x.subjectId) == 'klinik') {
+        cc += x.correct;
+        cw += x.wrong;
+        cb += x.blank;
+      } else {
+        c += x.correct;
+        w += x.wrong;
+        b += x.blank;
+      }
+    }
+    return QuizLog(
+      id: id,
+      date: date,
+      kind: 'deneme',
+      label: label,
+      correct: c,
+      wrong: w,
+      blank: b,
+      split: true,
+      clinicalCorrect: cc,
+      clinicalWrong: cw,
+      clinicalBlank: cb,
+      kScore: kScore,
+      tScore: tScore,
+      subjects: subjects,
+      reviewTopicIds: reviewTopicIds,
+      reviewSubjectIds: reviewSubjectIds,
+      note: note,
+    );
+  }
+
+  /// Aynı kaydın tekrar listesi ya da notu değişmiş kopyası.
+  QuizLog withReview({List<String>? topics, List<String>? subjectIds, String? note}) => QuizLog(
+        id: id,
+        date: date,
+        kind: kind,
+        subjectId: subjectId,
+        topicId: topicId,
+        label: label,
+        correct: correct,
+        wrong: wrong,
+        blank: blank,
+        split: split,
+        clinicalCorrect: clinicalCorrect,
+        clinicalWrong: clinicalWrong,
+        clinicalBlank: clinicalBlank,
+        kScore: kScore,
+        tScore: tScore,
+        subjects: subjects,
+        reviewTopicIds: topics ?? reviewTopicIds,
+        reviewSubjectIds: subjectIds ?? reviewSubjectIds,
+        note: note ?? this.note,
+      );
 
   bool get isExam => kind == 'deneme';
   int get allCorrect => correct + clinicalCorrect;
@@ -429,6 +507,10 @@ class QuizLog {
         if (split) 'clinicalBlank': clinicalBlank,
         if (kScore != null) 'kScore': kScore,
         if (tScore != null) 'tScore': tScore,
+        if (subjects.isNotEmpty) 'subjects': subjects.map((e) => e.toJson()).toList(),
+        if (reviewTopicIds.isNotEmpty) 'reviewTopicIds': reviewTopicIds,
+        if (reviewSubjectIds.isNotEmpty) 'reviewSubjectIds': reviewSubjectIds,
+        if (note.isNotEmpty) 'note': note,
       };
 
   factory QuizLog.fromJson(Map<String, dynamic> j) => QuizLog(
@@ -447,6 +529,34 @@ class QuizLog {
         clinicalBlank: (j['clinicalBlank'] as int?) ?? 0,
         kScore: (j['kScore'] as num?)?.toDouble(),
         tScore: (j['tScore'] as num?)?.toDouble(),
+        subjects: ((j['subjects'] as List?) ?? [])
+            .map((e) => ExamSubject.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        reviewTopicIds: ((j['reviewTopicIds'] as List?) ?? []).cast<String>().toList(),
+        reviewSubjectIds: ((j['reviewSubjectIds'] as List?) ?? []).cast<String>().toList(),
+        note: (j['note'] as String?) ?? '',
+      );
+}
+
+/// Denemede bir dersin sonucu.
+class ExamSubject {
+  const ExamSubject(this.subjectId, {this.correct = 0, this.wrong = 0, this.blank = 0});
+  final String subjectId;
+  final int correct, wrong, blank;
+
+  int get total => correct + wrong + blank;
+  double get net => correct - wrong / 4;
+
+  /// Sorulan soruya göre net oranı (0-1); soru yoksa null.
+  double? get netRate => total == 0 ? null : net / total;
+
+  Map<String, dynamic> toJson() => {'s': subjectId, 'd': correct, 'y': wrong, 'b': blank};
+
+  factory ExamSubject.fromJson(Map<String, dynamic> j) => ExamSubject(
+        j['s'] as String,
+        correct: (j['d'] as int?) ?? 0,
+        wrong: (j['y'] as int?) ?? 0,
+        blank: (j['b'] as int?) ?? 0,
       );
 }
 

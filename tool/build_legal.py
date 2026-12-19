@@ -42,6 +42,7 @@ ol li{{margin-bottom:6px}}a{{color:var(--p)}}
 <p>Hesabını uygulamanın içinden, istediğin zaman silebilirsin:</p>
 <ol><li>TUS Defterim'i aç ve <b>Profil</b> sekmesine gir.</li><li><b>Profili düzenle</b>'ye dokun.</li><li>En alttaki <b>Hesabı sil</b>'e dokun ve onayla.</li></ol>
 <p><b>Silinenler:</b> profil bilgilerin, kullanıcı adın, profil fotoğrafın, paylaşımların ve fotoğrafları, yorumların, beğenilerin, kaydettiklerin, takip ilişkilerin, bildirimlerin, çalışma süresi kayıtların, seri ve rozetlerin, şikâyet ve engelleme kayıtların ve koşul onay kaydın. Silme işlemi hemen yapılır; ayrıca saklanan bir kopya tutulmaz.</p>
+<p><b>Kanun gereği bir süre kalanlar:</b> paylaşım ve yorum eklediğin, değiştirdiğin ya da sildiğin anlara ait erişim kayıtları (hesap, tarih, saat, IP adresi, cihaz bilgisi; içeriğin kendisi değil) 5651 sayılı Kanun gereği oluştukları tarihten itibaren 2 yıl saklanır ve süre dolunca otomatik silinir.</p>
 <p><b>Silinmeyenler:</b> telefonundaki defter (notlar, fotoğraflar, plan, tekrar geçmişi, kartlar, soru ve deneme kayıtları) zaten sunucuda değildir; uygulamayı kaldırdığında telefonundan silinir. Kendi aldığın yedek dosyaları ve telefonunun Google yedeği sende kalır; onları sen silersin.</p>
 <p>Uygulamaya erişemiyorsan, hesabına kayıtlı e-posta adresinden <b>{CONTACT}</b> adresine "Hesap silme talebi" konulu bir e-posta gönder; talebin en geç 30 gün içinde yerine getirilir.</p></section>
 <p class="muted">Son güncelleme: Aralık 2026</p>

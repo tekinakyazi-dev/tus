@@ -8,6 +8,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'exams_screen.dart';
 import 'topic_detail_screen.dart';
 
 /// Soru çözümü ve deneme sınavı takibi. Deneme neti TUS'taki gibi
@@ -116,11 +117,39 @@ class QuestionsScreen extends StatelessWidget {
               ),
             ),
           ],
+          if (exams.isEmpty)
+            AppCard(
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.all(14),
+              onTap: () => push(context, const ExamListScreen()),
+              child: Row(
+                children: [
+                  const IconBadge(Icons.assignment_rounded, color: AppColors.primary, size: 44),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Çözdüğüm denemeler', style: tt.titleMedium),
+                        Text('Tarih, ders ders netler ve tekrar edilecek konular', style: tt.bodySmall),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: p.muted),
+                ],
+              ),
+            ),
           if (exams.isNotEmpty) ...[
-            SectionTitle('Denemeler', trailingText: '${exams.length}'),
+            SectionTitle(
+              'Çözdüğüm denemeler',
+              trailing: TextButton(
+                onPressed: () => push(context, const ExamListScreen()),
+                child: Text('Tümü · ${exams.length}'),
+              ),
+            ),
             _ExamTrend(exams: exams.take(10).toList().reversed.toList()),
             _EstimateCard(estK: estK, estT: estT, splitExams: splitExams, scored: scored, last: exams.first),
-            for (final q in exams) _LogTile(log: q, estK: estK, estT: estT),
+            for (final q in exams.take(5)) _LogTile(log: q, estK: estK, estT: estT),
           ],
           if (practice.isNotEmpty) ...[
             SectionTitle('Soru setleri', trailingText: '${practice.length}'),
@@ -297,6 +326,7 @@ class _LogTile extends StatelessWidget {
       child: AppCard(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
+        onTap: q.isExam ? () => push(context, ExamDetailScreen(examId: q.id)) : null,
         child: Row(
           children: [
             IconBadge(
@@ -475,7 +505,7 @@ class _QuizEditorState extends State<_QuizEditor> {
     final id = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _TopicPicker(subject: sub),
+      builder: (_) => TopicPickerSheet(subject: sub),
     );
     if (id != null) setState(() => _topicId = id.isEmpty ? null : id);
   }
@@ -578,6 +608,18 @@ class _QuizEditorState extends State<_QuizEditor> {
             ),
             const SizedBox(height: 12),
             if (_exam) ...[
+              FilledButton.tonalIcon(
+                onPressed: () {
+                  final nav = Navigator.of(context);
+                  nav.pop();
+                  nav.push(MaterialPageRoute(builder: (_) => const ExamEditorScreen()));
+                },
+                icon: const Icon(Icons.table_rows_rounded),
+                label: const Text('Ders ders net gir'),
+              ),
+              const SizedBox(height: 6),
+              Text('Ya da sadece temel ve klinik toplamlarını yaz:', style: tt.bodySmall),
+              const SizedBox(height: 8),
               row('Temel Tıp Bilimleri', _correct, _wrong, _blank),
               const SizedBox(height: 12),
               row('Klinik Tıp Bilimleri', _cCorrect, _cWrong, _cBlank),
@@ -622,15 +664,15 @@ class _QuizEditorState extends State<_QuizEditor> {
 }
 
 /// Bir dersin alt başlıklarından birini seçtirir (aramalı).
-class _TopicPicker extends StatefulWidget {
-  const _TopicPicker({required this.subject});
+class TopicPickerSheet extends StatefulWidget {
+  const TopicPickerSheet({super.key, required this.subject});
   final Subject subject;
 
   @override
-  State<_TopicPicker> createState() => _TopicPickerState();
+  State<TopicPickerSheet> createState() => _TopicPickerState();
 }
 
-class _TopicPickerState extends State<_TopicPicker> {
+class _TopicPickerState extends State<TopicPickerSheet> {
   String _q = '';
 
   @override
