@@ -26,31 +26,28 @@ if kts.exists():
     if "checkReleaseBuilds" not in s:
         # Android lint aracı derlemede çöküyor (araç hatası); yayın derlemesinde kapat
         s = re.sub(r"(\nandroid\s*\{)", r"\1\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }", s, count=1)
-    if "keystoreProperties" not in s:
+    if "tusKeyFile" not in s:
         # Sabit imza: android/key.properties varsa (CI'da şifreli anahtardan üretilir) sürüm
         # o anahtarla imzalanır; böylece her yeni APK eskisinin üstüne kurulur.
-        s = re.sub(
-            r"(\nandroid\s*\{)",
-            "\nval keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
-            "val keystoreProperties = java.util.Properties().apply {\n"
-            "    if (keystorePropertiesFile.exists()) load(java.io.FileInputStream(keystorePropertiesFile))\n"
-            "}\n\\1\n"
-            "    signingConfigs {\n"
+        block = (
+            "\n    signingConfigs {\n"
             "        create(\"release\") {\n"
-            "            if (keystorePropertiesFile.exists()) {\n"
-            "                keyAlias = keystoreProperties[\"keyAlias\"] as String\n"
-            "                keyPassword = keystoreProperties[\"keyPassword\"] as String\n"
-            "                storeFile = file(keystoreProperties[\"storeFile\"] as String)\n"
-            "                storePassword = keystoreProperties[\"storePassword\"] as String\n"
+            "            val tusKeyFile = rootProject.file(\"key.properties\")\n"
+            "            if (tusKeyFile.exists()) {\n"
+            "                val tusKeys = java.util.Properties()\n"
+            "                tusKeyFile.inputStream().use { tusKeys.load(it) }\n"
+            "                keyAlias = tusKeys.getProperty(\"keyAlias\")\n"
+            "                keyPassword = tusKeys.getProperty(\"keyPassword\")\n"
+            "                storeFile = file(tusKeys.getProperty(\"storeFile\"))\n"
+            "                storePassword = tusKeys.getProperty(\"storePassword\")\n"
             "            }\n"
             "        }\n"
-            "    }",
-            s,
-            count=1,
+            "    }"
         )
+        s = re.sub(r"(\nandroid\s*\{)", lambda m: m.group(1) + block, s, count=1)
         s, n = re.subn(
             r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
-            'signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") '
+            'signingConfig = if (rootProject.file("key.properties").exists()) signingConfigs.getByName("release") '
             'else signingConfigs.getByName("debug")',
             s,
         )
